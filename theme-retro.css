@@ -28,7 +28,10 @@ html.theme-retro {
   --mist: #cfdbe3; /* 옅은 선·비활성 */
   --slate: #7a8a9b; /* 보조 글자 */
   --dusk: #c9d8e2; /* 바탕 점 */
-  --px: 3px;
+  --px: 1.5px;
+  --shade: #c3d2dd;   /* 창 그림자 (테두리보다 연하게) */
+  --line: #b7bec5;    /* 가로 점선 (회색) */
+  --fill: #edf3f7;    /* 목록 채움 바탕 */
 }
 html.theme-retro body {
   font-family: "Galmuri11", monospace !important;
@@ -62,7 +65,7 @@ html.theme-retro .ui-dialog-panel {
     0 var(--px) 0 0 var(--ink),
     calc(var(--px) * -1) 0 0 0 var(--ink),
     var(--px) 0 0 0 var(--ink),
-    calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--ink) !important;
+    4px 4px 0 0 var(--shade) !important;
 }
 
 /* 상단 바: 게임 상태창 */
@@ -210,8 +213,8 @@ html.theme-retro .dashboard-list-body {
 }
 html.theme-retro .dashboard-section-header {
   border-bottom: 0 !important;
-  background-image: linear-gradient(90deg, var(--ink) 50%, transparent 50%) !important;
-  background-size: 6px 3px !important;
+  background-image: linear-gradient(90deg, var(--line) 50%, transparent 50%) !important;
+  background-size: 6px 2px !important;
   background-repeat: repeat-x !important;
   background-position: bottom !important;
   padding-bottom: 7px !important;
@@ -288,9 +291,9 @@ html.theme-retro .dash-sg-head * {
 }
 html.theme-retro .dash-list,
 html.theme-retro .dash-sg-body {
-  background: var(--white) !important;
+  background: var(--fill) !important;
   border: 0 !important;
-  box-shadow: inset 0 0 0 2px var(--ink) !important;
+  box-shadow: none !important;
   padding: 2px !important;
 }
 html.theme-retro .dash-row {
@@ -300,12 +303,12 @@ html.theme-retro .dash-row {
   position: relative;
 }
 html.theme-retro .dash-row + .dash-row {
-  background-image: linear-gradient(90deg, var(--mist) 50%, transparent 50%) !important;
-  background-size: 6px 2px !important;
+  background-image: linear-gradient(90deg, var(--line) 50%, transparent 50%) !important;
+  background-size: 6px 1px !important;
   background-repeat: repeat-x !important;
 }
 html.theme-retro .dash-row:hover {
-  background: var(--yellow) !important;
+  background: #dbe8f1 !important;
 }
 html.theme-retro .dash-row:hover::before {
   content: "▶";
@@ -387,11 +390,11 @@ html.theme-retro #memoFloatingBtn {
   background: var(--plum) !important;
   color: var(--ink) !important;
   box-shadow:
-    0 -3px 0 var(--ink),
-    0 3px 0 var(--ink),
-    -3px 0 0 var(--ink),
-    3px 0 0 var(--ink),
-    6px 6px 0 var(--ink),
+    0 -1.5px 0 var(--ink),
+    0 1.5px 0 var(--ink),
+    -1.5px 0 0 var(--ink),
+    1.5px 0 0 var(--ink),
+    4px 4px 0 var(--shade),
     inset 0 -4px 0 var(--red) !important;
 }
 html.theme-retro #memoFloatingBtn * {
