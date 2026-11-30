@@ -4686,3 +4686,28 @@ body.rb-active * {
 .dashboard-tab.chrome-tab-active .tab-edit-btn:hover {
   opacity: 1;
 }
+
+/* 섹션 제목(진행 중 · 작업 완료): 아이콘 · 글자 · 숫자 배지를 같은 크기 축·같은 중심선에 맞춤 */
+.dashboard-section-title {
+  height: 20px !important;
+  gap: 6px !important;
+}
+.dashboard-section-title > svg {
+  width: 14px !important;
+  height: 14px !important;
+  flex: 0 0 14px;
+}
+.dashboard-section-title > span:not([id]) {
+  line-height: 16px !important;
+  transform: translateY(0.5px);
+}
+.dashboard-section-title #todoCount,
+.dashboard-section-title #doneCount {
+  min-width: 16px;
+  height: 16px !important;
+  padding: 1px 5px 0 !important;
+  margin-left: 0;
+  font-size: 10.5px !important;
+  line-height: 15px !important;
+  font-variant-numeric: tabular-nums;
+}
