@@ -547,6 +547,10 @@ svg{flex-shrink:0}
 #memoDrawer .memo-chev,#memoDrawer .memo-fold-count{cursor:pointer}
 #memoDrawer .memo-head{cursor:text}
 #memoDrawer .smart-memo-editor.memo-editing .memo-lcode{cursor:text}
+/* 메모 창: 화면이 줄어도 본문이 잘리지 않고 스크롤되게 */
+#memoDrawer:not(.is-docked) .memo-body{min-height:0;overflow-y:auto}
+#memoDrawer:not(.is-docked) #memoInput{min-height:120px}
+#memoDrawer:not(.is-docked) .memo-pinned-editor{max-height:28vh}
 
 /* 이름 클릭 복사 · 링크 열기 버튼 */
 .dash-name-text.is-copy{cursor:copy}
