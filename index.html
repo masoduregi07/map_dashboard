@@ -168,62 +168,56 @@
            ondrop="handleColumnDrop(event, false)" 
            class="bg-slate-100/60 rounded-xl border border-slate-200 flex flex-col min-h-[500px] transition-colors overflow-visible relative">
         
-        <div class="dashboard-tab-strip overflow-x-auto no-scrollbar shrink-0 select-none rounded-t-xl">
-          <div id="dashboardTabBar" class="dashboard-tabbar min-w-0">
-            <!-- 동적 크롬 탭 -->
+        <!-- 머리 줄: 탭(왼쪽) + 리스트 기능 단추(오른쪽) 한 줄. 탭 옆 숫자 = 진행 중 개수 -->
+        <div class="dashboard-head-row">
+          <div class="dashboard-tab-strip overflow-x-auto no-scrollbar shrink-0 select-none rounded-t-xl">
+            <div id="dashboardTabBar" class="dashboard-tabbar min-w-0">
+              <!-- 동적 크롬 탭 -->
+            </div>
+          </div>
+          <div class="dashboard-action-groups">
+            <!-- 주요 기능: 사용 빈도가 높은 작업 -->
+            <div class="dashboard-primary-actions tb-group" aria-label="주요 기능">
+              <button type="button" onclick="openTextInputModal(false)" class="tb-btn flex items-center shrink-0" aria-label="리스트 추가">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg>
+                <span>리스트 추가</span>
+              </button>
+              <button type="button" onclick="copySelectedSheetData()" class="tb-btn flex items-center shrink-0" aria-label="시트 복사">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z"/></svg>
+                <span>시트 복사 · Ctrl+Alt+C</span>
+              </button>
+            </div>
+
+            <div class="dashboard-action-divider" aria-hidden="true"></div>
+
+            <!-- 보조 기능: 사용 빈도가 낮고 아이콘 중심인 도구 -->
+            <div class="dashboard-secondary-actions dashboard-toolbar" aria-label="보조 기능">
+              <div id="listSearchWrap" class="list-search-wrap" data-open="false">
+                <button type="button" onclick="toggleListSearch()" class="dashboard-icon-btn list-search-toggle" title="검색" aria-label="검색" aria-expanded="false">
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"/></svg>
+                </button>
+                <div class="list-search-popover" aria-hidden="true">
+                  <input type="text" id="searchInput" oninput="renderList()" placeholder="이름/코드 검색..." class="list-search-input" aria-label="이름 또는 코드 검색">
+                  <button type="button" class="list-search-popover-cancel" onclick="toggleListSearch(false)" aria-label="검색 닫기" title="검색 닫기">
+                    <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg>
+                  </button>
+                </div>
+              </div>
+
+              <div id="facilitySortWrap" class="hidden items-center shrink-0">
+                <button type="button" id="facilitySortBtn" onclick="sortFacilityByDate()" class="dashboard-icon-btn facility-sort-btn" title="날짜순으로 정돈" aria-label="날짜순으로 정돈" aria-pressed="false">
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M36,128a12,12,0,0,1,12-12h68a12,12,0,0,1,0,24H48A12,12,0,0,1,36,128ZM48,76h52a12,12,0,0,0,0-24H48a12,12,0,0,0,0,24ZM180,180H48a12,12,0,0,0,0,24H180a12,12,0,0,0,0-24ZM232.49,79.51l-40-40a12,12,0,0,0-17,0l-40,40a12,12,0,0,0,17,17L172,77v67a12,12,0,0,0,24,0V77l19.51,19.52a12,12,0,0,0,17-17Z"/></svg>
+                </button>
+              </div>
+
+              <button onclick="clearData()" class="dashboard-icon-btn dashboard-reset-btn shrink-0" title="전체 초기화" aria-label="전체 초기화">
+                <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a100,100,0,0,1-98.66,100H128a99.39,99.39,0,0,1-68.62-27.29,12,12,0,0,1,16.48-17.45,76,76,0,1,0-1.57-109c-.13.13-.25.25-.39.37L54.89,92H72a12,12,0,0,1,0,24H24a12,12,0,0,1-12-12V56a12,12,0,0,1,24,0V76.72L57.48,57.06A100,100,0,0,1,228,128Z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
 
         <div class="dashboard-list-body flex-1 overflow-visible">
-          <div class="dashboard-section-header flex items-center justify-between leading-none">
-            <h2 class="dashboard-section-title shrink-0">
-              <svg class="w-4 h-4 text-blue-500" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,20A108,108,0,1,0,236,128,108.12,108.12,0,0,0,128,20Zm0,192a84,84,0,1,1,84-84A84.09,84.09,0,0,1,128,212Zm68-84a12,12,0,0,1-12,12H128a12,12,0,0,1-12-12V72a12,12,0,0,1,24,0v44h44A12,12,0,0,1,196,128Z"/></svg>
-              <span>진행 중</span>
-              <span id="todoCount" class="text-[11px] leading-[18px] h-[18px] bg-blue-100 text-blue-700 px-2 rounded-full font-semibold inline-flex items-center justify-center">0</span>
-            </h2>
-
-            <div class="dashboard-action-groups">
-              <!-- 주요 기능: 사용 빈도가 높은 작업 -->
-              <div class="dashboard-primary-actions tb-group" aria-label="주요 기능">
-                <button type="button" onclick="openTextInputModal(false)" class="tb-btn flex items-center shrink-0" aria-label="리스트 추가">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg>
-                  <span>리스트 추가</span>
-                </button>
-                <button type="button" onclick="copySelectedSheetData()" class="tb-btn flex items-center shrink-0" aria-label="시트 복사">
-                  <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z"/></svg>
-                  <span>시트 복사 · Ctrl+Alt+C</span>
-                </button>
-              </div>
-
-              <div class="dashboard-action-divider" aria-hidden="true"></div>
-
-              <!-- 보조 기능: 사용 빈도가 낮고 아이콘 중심인 도구 -->
-              <div class="dashboard-secondary-actions dashboard-toolbar" aria-label="보조 기능">
-                <div id="listSearchWrap" class="list-search-wrap" data-open="false">
-                  <button type="button" onclick="toggleListSearch()" class="dashboard-icon-btn list-search-toggle" title="검색" aria-label="검색" aria-expanded="false">
-                    <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,215.51,185,168a92.12,92.12,0,1,0-17,17l47.53,47.54a12,12,0,0,0,17-17ZM44,112a68,68,0,1,1,68,68A68.07,68.07,0,0,1,44,112Z"/></svg>
-                  </button>
-                  <div class="list-search-popover" aria-hidden="true">
-                    <input type="text" id="searchInput" oninput="renderList()" placeholder="이름/코드 검색..." class="list-search-input" aria-label="이름 또는 코드 검색">
-                    <button type="button" class="list-search-popover-cancel" onclick="toggleListSearch(false)" aria-label="검색 닫기" title="검색 닫기">
-                      <svg width="12" height="12" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg>
-                    </button>
-                  </div>
-                </div>
-
-                <div id="facilitySortWrap" class="hidden items-center shrink-0">
-                  <button type="button" id="facilitySortBtn" onclick="sortFacilityByDate()" class="dashboard-icon-btn facility-sort-btn" title="날짜순으로 정돈" aria-label="날짜순으로 정돈" aria-pressed="false">
-                    <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M36,128a12,12,0,0,1,12-12h68a12,12,0,0,1,0,24H48A12,12,0,0,1,36,128ZM48,76h52a12,12,0,0,0,0-24H48a12,12,0,0,0,0,24ZM180,180H48a12,12,0,0,0,0,24H180a12,12,0,0,0,0-24ZM232.49,79.51l-40-40a12,12,0,0,0-17,0l-40,40a12,12,0,0,0,17,17L172,77v67a12,12,0,0,0,24,0V77l19.51,19.52a12,12,0,0,0,17-17Z"/></svg>
-                  </button>
-                </div>
-
-                <button onclick="clearData()" class="dashboard-icon-btn dashboard-reset-btn shrink-0" title="전체 초기화" aria-label="전체 초기화">
-                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a100,100,0,0,1-98.66,100H128a99.39,99.39,0,0,1-68.62-27.29,12,12,0,0,1,16.48-17.45,76,76,0,1,0-1.57-109c-.13.13-.25.25-.39.37L54.89,92H72a12,12,0,0,1,0,24H24a12,12,0,0,1-12-12V56a12,12,0,0,1,24,0V76.72L57.48,57.06A100,100,0,0,1,228,128Z"/></svg>
-                </button>
-              </div>
-            </div>
-          </div>
-
           <div id="todoContainer" class="space-y-1 overflow-visible"></div>
         </div>
       </div>

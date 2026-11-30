@@ -98,6 +98,14 @@
     const OLD_DB_KEY = 'custom_list_map_data';
     const KAKAO_API_KEY_STORAGE = 'kakao_rest_api_key_v1';
 
+    // 탭 옆 숫자: 탭마다 진행 중(완료 안 된) 항목 수
+    function updateTabCounts() {
+      document.querySelectorAll('.tab-count[data-count-for]').forEach(el => {
+        const tab = tabsData.find(t => t.id === el.dataset.countFor);
+        el.textContent = tab ? (tab.tasks || []).filter(t => !t.isDone).length : 0;
+      });
+    }
+
     // 탭 아이콘 (Phosphor Bold): 탭 이름 → 그림
     const TAB_ICON = {
       '아파트': '<path d="M240,204h-4V76a12,12,0,0,0-12-12H188V40a12,12,0,0,0-12-12H80A12,12,0,0,0,68,40v60H32a12,12,0,0,0-12,12v92H16a12,12,0,0,0,0,24H240a12,12,0,0,0,0-24ZM44,124H80a12,12,0,0,0,12-12V52h72V76a12,12,0,0,0,12,12h36V204H148V176a4,4,0,0,0-4-4H112a4,4,0,0,0-4,4v28H44Zm64-48a12,12,0,0,1,12-12h16a12,12,0,0,1,0,24H120A12,12,0,0,1,108,76Zm0,36a12,12,0,0,1,12-12h16a12,12,0,0,1,0,24H120A12,12,0,0,1,108,112Zm52,0a12,12,0,0,1,12-12h16a12,12,0,0,1,0,24H172A12,12,0,0,1,160,112ZM96,148a12,12,0,0,1-12,12H68a12,12,0,0,1,0-24H84A12,12,0,0,1,96,148Zm12,0a12,12,0,0,1,12-12h16a12,12,0,0,1,0,24H120A12,12,0,0,1,108,148Zm52,0a12,12,0,0,1,12-12h16a12,12,0,0,1,0,24H172A12,12,0,0,1,160,148Z"/>',
@@ -185,6 +193,7 @@
                  }">
               ${TAB_ICON[tab.title] ? `<svg class="tab-category-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${TAB_ICON[tab.title]}</svg>` : ''}
               <span class="truncate max-w-[110px]" ondblclick="event.stopPropagation(); renameTab('${tab.id}')" title="두 번 눌러 이름 변경">${tab.title}</span>
+              <span class="tab-count" data-count-for="${tab.id}" title="진행 중">${(tab.tasks || []).filter(t => !t.isDone).length}</span>
               <button onclick="event.stopPropagation(); renameTab('${tab.id}')" class="tab-edit-btn text-slate-400 hover:text-slate-700 text-[10px]" title="이름 변경" aria-label="탭 이름 변경"><svg class="ph-ico ph-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z"/></svg></button>
               ${tabsData.length > 2 ? `
                 <button onclick="event.stopPropagation(); deleteTab('${tab.id}')" class="text-slate-400 hover:text-red-500 text-xs font-bold rounded p-0.5 opacity-70 hover:opacity-100" title="삭제" aria-label="탭 삭제"><svg class="ph-ico ph-x ph-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
@@ -1634,7 +1643,7 @@
       const sortedTodoItems = facilityDateSortEnabled ? sortFacilityItemsByDate(todoItems) : todoItems;
       const sortedDoneItems = facilityDateSortEnabled ? sortFacilityItemsByDate(doneItems) : doneItems;
 
-      document.getElementById('todoCount').innerText = todoItems.length;
+      updateTabCounts();
       document.getElementById('doneCount').innerText = doneItems.length;
 
       renderGroupedSection(sortedTodoItems, todoContainer, false);

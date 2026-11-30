@@ -4724,3 +4724,87 @@ body.rb-active * {
 .tb-menu button[aria-checked="true"] .tb-menu-check {
   visibility: visible;
 }
+
+/* ===== 머리 줄 한 줄 (A안): 탭 + 리스트 단추, 작업 완료 머리 줄도 같은 높이·색 ===== */
+.dashboard-head-row {
+  display: flex;
+  align-items: flex-end;
+  min-width: 0;
+  background: #e8edf3;
+  border-bottom: 1px solid #d9e1ea;
+  border-radius: 12px 12px 0 0;
+}
+.dashboard-head-row .dashboard-tab-strip {
+  flex: 1 1 auto;
+  min-width: 0;
+  border-bottom: 0 !important;
+  background: transparent !important;
+}
+.dashboard-head-row > .dashboard-action-groups {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  height: 31px;
+  padding: 0 8px 0 6px;
+}
+.dashboard-head-row .tb-btn,
+.dashboard-head-row .dashboard-icon-btn,
+.dashboard-head-row .list-search-wrap,
+.dashboard-head-row .list-search-toggle,
+.dashboard-head-row .dashboard-reset-btn,
+.dashboard-head-row #facilitySortWrap,
+.dashboard-head-row #facilitySortBtn,
+#doneCard .dashboard-complete-actions .tb-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  flex: 0 0 26px !important;
+}
+.dashboard-head-row .dashboard-action-divider {
+  height: 14px !important;
+}
+.dashboard-head-row + .dashboard-list-body {
+  padding-top: 10px !important;
+}
+
+/* 탭 옆 진행 중 개수 */
+.tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: #dde3ea;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+.chrome-tab-active .tab-count {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* 작업 완료 머리 줄: 왼쪽 탭 줄과 같은 회색 띠 */
+#doneCard > .dashboard-list-body {
+  padding-top: 0 !important;
+}
+#doneCard .dashboard-section-header {
+  height: 32px !important;
+  min-height: 32px !important;
+  margin: 0 calc(var(--dashboard-side-pad) * -1) 2px !important;
+  padding: 0 8px 0 var(--dashboard-side-pad) !important;
+  background: #e8edf3;
+  border-bottom: 1px solid #d9e1ea !important;
+  border-radius: 12px 12px 0 0;
+  box-sizing: border-box;
+}
+/* 검색창: 머리 줄 아래로 펼침 (위로 펴면 루틴 바를 가림) */
+.dashboard-head-row .list-search-popover {
+  top: calc(100% + 6px);
+  bottom: auto;
+}
