@@ -24,7 +24,7 @@ body {
   --dashboard-control-gap: 6px;
   --dashboard-border: #e2e8f0;
   --dashboard-text: #475569;
-  --dashboard-tab-h: 36px;
+  --dashboard-tab-h: 28px;
   --dashboard-section-h: 39px;
   --dashboard-side-pad: 14px;
   --dashboard-text-size: 12.5px;
@@ -455,9 +455,9 @@ body.memo-pinned {
   }
 }
 .dashboard-tab-strip {
-  height: 38px !important;
-  min-height: 38px;
-  padding: 2px 6px 0 !important;
+  height: 31px !important;
+  min-height: 31px;
+  padding: 3px 5px 0 !important;
   display: flex;
   align-items: flex-end;
   background: #e8edf3 !important;
@@ -465,7 +465,7 @@ body.memo-pinned {
   box-sizing: border-box;
 }
 .dashboard-tabbar {
-  height: 36px;
+  height: 28px;
   display: flex;
   align-items: flex-end;
   min-width: 0;
@@ -475,8 +475,8 @@ body.memo-pinned {
   min-height: var(--dashboard-tab-h);
   display: inline-flex !important;
   align-items: center !important;
-  gap: 7px !important;
-  padding: 0 12px !important;
+  gap: 5px !important;
+  padding: 0 8px 0 9px !important;
   margin: 0 !important;
   border: 1px solid transparent;
   border-bottom: 0;
@@ -514,8 +514,8 @@ body.memo-pinned {
   vertical-align: middle;
 }
 .dashboard-tab .tab-edit-btn {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -525,8 +525,8 @@ body.memo-pinned {
   line-height: 1 !important;
 }
 .dashboard-tab > button:last-child:not(.tab-edit-btn) {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -543,7 +543,7 @@ body.memo-pinned {
   opacity: 0.72;
 }
 .dashboard-tab-add-wrap {
-  height: 36px;
+  height: 28px;
   display: flex;
   align-items: center;
   margin-left: 2px;
@@ -556,8 +556,8 @@ body.memo-pinned {
   opacity: 0.72;
 }
 .dashboard-tab-add-button {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   padding: 0 !important;
   display: inline-flex;
   align-items: center;
@@ -4674,4 +4674,15 @@ body.rb-active * {
   height: var(--dashboard-control-h, 30px);
   padding: 0;
   border-radius: var(--dashboard-control-radius, 7px);
+}
+
+/* 탭: 이름 변경 연필은 선택된 탭에만 (다른 탭은 이름을 두 번 눌러 변경) — 빈 자리 없애기 */
+.dashboard-tab.chrome-tab-inactive .tab-edit-btn {
+  display: none !important;
+}
+.dashboard-tab.chrome-tab-active .tab-edit-btn {
+  opacity: 0.45;
+}
+.dashboard-tab.chrome-tab-active .tab-edit-btn:hover {
+  opacity: 1;
 }

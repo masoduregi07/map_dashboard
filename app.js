@@ -169,7 +169,7 @@
                    isActive ? 'chrome-tab-active' : 'chrome-tab-inactive'
                  }">
               ${TAB_ICON[tab.title] ? `<svg class="tab-category-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${TAB_ICON[tab.title]}</svg>` : ''}
-              <span class="truncate max-w-[110px]">${tab.title}</span>
+              <span class="truncate max-w-[110px]" ondblclick="event.stopPropagation(); renameTab('${tab.id}')" title="두 번 눌러 이름 변경">${tab.title}</span>
               <button onclick="event.stopPropagation(); renameTab('${tab.id}')" class="tab-edit-btn text-slate-400 hover:text-slate-700 text-[10px]" title="이름 변경" aria-label="탭 이름 변경"><svg class="ph-ico ph-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z"/></svg></button>
               ${tabsData.length > 2 ? `
                 <button onclick="event.stopPropagation(); deleteTab('${tab.id}')" class="text-slate-400 hover:text-red-500 text-xs font-bold rounded p-0.5 opacity-70 hover:opacity-100" title="삭제" aria-label="탭 삭제"><svg class="ph-ico ph-x ph-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
