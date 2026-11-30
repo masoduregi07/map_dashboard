@@ -1,0 +1,532 @@
+/* 레트로 도트 테마 (하늘색 파스텔 빈티지)
+   - <html>에 theme-retro 클래스가 붙을 때만 적용 (더보기 메뉴 → 레트로 테마)
+   - 글꼴: 갈무리11 (SIL OFL, fonts/Galmuri-OFL.md) */
+@font-face {
+  font-family: "Galmuri11";
+  src: url("fonts/Galmuri11.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Galmuri11";
+  font-weight: 700;
+  src: url("fonts/Galmuri11-Bold.woff2") format("woff2");
+}
+html.theme-retro {
+  /* 하늘색 파스텔 + 빈티지: 채도 낮춘 차가운 종이 톤 */
+  --ink: #3e4a5a; /* 테두리·글자 (먹색 남회) */
+  --plum: #b7c4de; /* 메모 (페리윙클) */
+  --red: #9fb2c9; /* 그림자 강조 */
+  --orange: #bcd6ea; /* 진행 배지 (연하늘) */
+  --yellow: #dcebf5; /* 선택·고정 메모·마우스 올림 (아주 연한 하늘) */
+  --lime: #cde4df; /* 완료 배지 (연한 물빛) */
+  --green: #a9cbc6; /* 완료 띠 (바랜 물빛) */
+  --teal: #b4cfdc; /* 루틴 칩 */
+  --navy: #e3edf2; /* 바탕 (연하늘 회색) */
+  --blue: #9ebfd6; /* 진행 띠 (바랜 하늘) */
+  --sky: #d2e3ef; /* 일정 칩 */
+  --cyan: #d9ecef;
+  --white: #ffffff; /* 창 안 바탕: 흰색 */
+  --mist: #cfdbe3; /* 옅은 선·비활성 */
+  --slate: #7a8a9b; /* 보조 글자 */
+  --dusk: #c9d8e2; /* 바탕 점 */
+  --px: 3px;
+}
+html.theme-retro body {
+  font-family: "Galmuri11", monospace !important;
+  color: var(--ink) !important;
+  background-color: var(--navy) !important;
+  background-image: radial-gradient(var(--dusk) 1.5px, transparent 1.5px) !important;
+  background-size: 12px 12px !important;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+html.theme-retro body * {
+  border-radius: 0 !important;
+  font-family: inherit !important;
+  letter-spacing: 0 !important;
+}
+html.theme-retro body svg {
+  shape-rendering: crispEdges;
+}
+
+/* 픽셀 창: 모서리를 한 칸 깎은 굵은 테두리 + 계단 그림자 */
+html.theme-retro #todayRoutineSummaryBar,
+html.theme-retro #mainDashboardContainer > .grid > div,
+html.theme-retro #memoDrawer,
+html.theme-retro .bk-panel,
+html.theme-retro .rt-panel,
+html.theme-retro .ui-dialog-panel {
+  background: var(--white) !important;
+  border: 0 !important;
+  box-shadow:
+    0 calc(var(--px) * -1) 0 0 var(--ink),
+    0 var(--px) 0 0 var(--ink),
+    calc(var(--px) * -1) 0 0 0 var(--ink),
+    var(--px) 0 0 0 var(--ink),
+    calc(var(--px) * 2) calc(var(--px) * 2) 0 0 var(--ink) !important;
+}
+
+/* 상단 바: 게임 상태창 */
+html.theme-retro #todayRoutineSummaryBar {
+  background: var(--white) !important;
+  color: var(--ink) !important;
+  padding: 6px 8px !important;
+}
+html.theme-retro #todayRoutineSummaryBar .uppercase {
+  color: var(--ink) !important;
+  font-size: 12px !important;
+}
+html.theme-retro #todayRoutineSummaryBar .uppercase::before {
+  content: "★ ";
+}
+html.theme-retro #summaryTodayLabel {
+  background: var(--navy) !important;
+  border: 0 !important;
+  color: var(--slate) !important;
+  box-shadow: none !important;
+}
+html.theme-retro #summaryTodayLabel * {
+  background: transparent !important;
+  color: var(--slate) !important;
+}
+html.theme-retro #summaryTodayLabel [class*="bg-blue"] {
+  background: var(--orange) !important;
+  color: var(--ink) !important;
+}
+html.theme-retro #todayRoutineListChips > *:not(.italic) {
+  background: var(--teal) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html.theme-retro #todayRoutineListChips > *:not(.italic) * {
+  color: var(--ink) !important;
+}
+html.theme-retro .tb-btn:hover {
+  background: var(--yellow) !important;
+}
+html.theme-retro .tb-sep {
+  background: var(--mist) !important;
+  width: 3px !important;
+}
+
+/* 리스트 창 머리: 색 띠 + 제목 */
+html.theme-retro #mainDashboardContainer > .grid > div {
+  padding-top: 26px !important;
+  overflow: visible !important;
+}
+html.theme-retro #mainDashboardContainer > .grid > div::before {
+  content: "▶ QUEST LOG";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 22px;
+  padding: 0 10px;
+  display: flex;
+  align-items: center;
+  background: var(--blue);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 700;
+  box-shadow: inset 0 -3px 0 var(--ink);
+}
+html.theme-retro #doneCard::before {
+  content: "✔ CLEARED" !important;
+  background: var(--green) !important;
+}
+html.theme-retro #mainDashboardContainer > .grid > div::after {
+  content: "■ ■ ■";
+  position: absolute;
+  right: 10px;
+  top: 4px;
+  font-size: 10px;
+  color: var(--white);
+  letter-spacing: 2px;
+}
+html.theme-retro #doneCard::after {
+  color: var(--white) !important;
+}
+
+/* 탭: 게임 메뉴 탭 */
+html.theme-retro .dashboard-tab-strip {
+  background: var(--white) !important;
+  border: 0 !important;
+  height: 32px !important;
+  min-height: 32px;
+  padding: 6px 8px 0 !important;
+}
+html.theme-retro .dashboard-tabbar {
+  height: 26px !important;
+  gap: 4px;
+}
+html.theme-retro .dashboard-tab {
+  height: 24px !important;
+  min-height: 24px;
+  padding: 0 10px !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
+  background: var(--mist) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow: inset 0 -3px 0 var(--slate) !important;
+}
+html.theme-retro .dashboard-tab.chrome-tab-active {
+  background: var(--yellow) !important;
+  box-shadow:
+    inset 0 -3px 0 var(--orange),
+    0 0 0 0 var(--ink) !important;
+}
+html.theme-retro .dashboard-tab.chrome-tab-active::before {
+  content: "▸" !important;
+  display: inline !important;
+  position: static !important;
+  width: auto !important;
+  height: auto !important;
+  background: none !important;
+  margin-right: -2px;
+}
+html.theme-retro .dashboard-tab::after {
+  display: none !important;
+}
+html.theme-retro .dashboard-tab *,
+html.theme-retro .dashboard-tab .tab-category-icon {
+  color: var(--ink) !important;
+}
+html.theme-retro .dashboard-tab-add-button {
+  width: 24px !important;
+  height: 24px !important;
+  background: var(--green) !important;
+  color: var(--ink) !important;
+  box-shadow: inset 0 0 0 2px var(--ink) !important;
+}
+html.theme-retro .dashboard-tab-add-wrap {
+  height: 26px !important;
+}
+
+/* 본문 */
+html.theme-retro .dashboard-list-body {
+  background: var(--white) !important;
+  padding: 8px 10px 10px !important;
+}
+html.theme-retro .dashboard-section-header {
+  border-bottom: 0 !important;
+  background-image: linear-gradient(90deg, var(--ink) 50%, transparent 50%) !important;
+  background-size: 6px 3px !important;
+  background-repeat: repeat-x !important;
+  background-position: bottom !important;
+  padding-bottom: 7px !important;
+  margin-bottom: 6px !important;
+}
+html.theme-retro .dashboard-section-title {
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  color: var(--ink) !important;
+}
+html.theme-retro .dashboard-section-title > svg {
+  color: var(--slate) !important;
+}
+html.theme-retro #doneCard .dashboard-section-title > svg {
+  color: var(--slate) !important;
+}
+html.theme-retro #todoCount,
+html.theme-retro #doneCount {
+  background: var(--orange) !important;
+  color: var(--ink) !important;
+  font-size: 11px !important;
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+html.theme-retro #doneCount {
+  background: var(--lime) !important;
+}
+
+/* 단추: 눌리는 게임 버튼 */
+html.theme-retro .dashboard-action-groups button,
+html.theme-retro .dashboard-icon-btn,
+html.theme-retro .dash-act {
+  background: var(--white) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--mist) !important;
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+}
+html.theme-retro .dashboard-action-groups button:hover,
+html.theme-retro .dash-act:hover {
+  background: var(--yellow) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--orange) !important;
+}
+html.theme-retro .dashboard-action-groups button:active {
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px var(--ink) !important;
+}
+html.theme-retro .dashboard-action-divider {
+  background: var(--mist) !important;
+  width: 3px !important;
+}
+html.theme-retro .dash-act {
+  width: 22px !important;
+  height: 22px !important;
+  min-height: 22px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+}
+
+/* 카테고리 · 목록 */
+html.theme-retro .dash-cat-head,
+html.theme-retro .dash-sg-head {
+  font-size: 12px !important;
+  color: var(--slate) !important;
+}
+html.theme-retro .dash-cat-head *,
+html.theme-retro .dash-sg-head * {
+  color: var(--slate) !important;
+}
+html.theme-retro .dash-list,
+html.theme-retro .dash-sg-body {
+  background: var(--white) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 2px var(--ink) !important;
+  padding: 2px !important;
+}
+html.theme-retro .dash-row {
+  background: transparent !important;
+  border: 0 !important;
+  font-size: 12px !important;
+  position: relative;
+}
+html.theme-retro .dash-row + .dash-row {
+  background-image: linear-gradient(90deg, var(--mist) 50%, transparent 50%) !important;
+  background-size: 6px 2px !important;
+  background-repeat: repeat-x !important;
+}
+html.theme-retro .dash-row:hover {
+  background: var(--yellow) !important;
+}
+html.theme-retro .dash-row:hover::before {
+  content: "▶";
+  position: absolute;
+  left: -1px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 9px;
+  color: var(--ink);
+  z-index: 3;
+}
+html.theme-retro .dash-lcode {
+  background: var(--ink) !important;
+  color: var(--yellow) !important;
+  font-size: 11px !important;
+}
+html.theme-retro .dash-name,
+html.theme-retro .dash-name-text {
+  color: var(--ink) !important;
+  font-weight: 400 !important;
+}
+html.theme-retro .dash-chip {
+  background: var(--sky) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow: inset 0 0 0 1px var(--blue) !important;
+  font-size: 11px !important;
+}
+html.theme-retro .dash-chip.is-pending {
+  background: var(--mist) !important;
+  box-shadow: inset 0 0 0 1px var(--slate) !important;
+}
+html.theme-retro #doneCard .dash-row {
+  color: var(--slate) !important;
+}
+html.theme-retro #doneCard .dash-name-text {
+  color: var(--slate) !important;
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+html.theme-retro #doneCard .dash-lcode {
+  background: var(--mist) !important;
+  color: var(--slate) !important;
+  text-decoration: none;
+}
+
+/* 메모 */
+html.theme-retro #memoDrawer {
+  background: var(--white) !important;
+}
+html.theme-retro #memoDrawer > div:first-child {
+  background: var(--plum) !important;
+  color: var(--ink) !important;
+  box-shadow: inset 0 -3px 0 var(--ink);
+  border: 0 !important;
+}
+html.theme-retro #memoDrawer > div:first-child * {
+  color: var(--ink) !important;
+}
+html.theme-retro .memo-pinned-box {
+  background: var(--yellow) !important;
+  border: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--orange) !important;
+}
+html.theme-retro .memo-pinned-box * {
+  color: var(--ink) !important;
+}
+html.theme-retro #memoDrawer .memo-body {
+  border: 0 !important;
+  box-shadow: inset 0 0 0 2px var(--ink) !important;
+}
+html.theme-retro #memoInput {
+  background-image: linear-gradient(var(--white) 22px, #dfe6ee 22px) !important;
+  background-size: 100% 23px !important;
+}
+html.theme-retro #memoFloatingBtn {
+  background: var(--plum) !important;
+  color: var(--ink) !important;
+  box-shadow:
+    0 -3px 0 var(--ink),
+    0 3px 0 var(--ink),
+    -3px 0 0 var(--ink),
+    3px 0 0 var(--ink),
+    6px 6px 0 var(--ink),
+    inset 0 -4px 0 var(--red) !important;
+}
+html.theme-retro #memoFloatingBtn * {
+  color: var(--ink) !important;
+}
+html.theme-retro .dashboard-action-groups button,
+html.theme-retro .dashboard-action-groups .dashboard-icon-btn,
+html.theme-retro .dashboard-reset-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+
+/* 아이콘 단추: 크기 24×24 · 간격 4px · 같은 중심선으로 통일 */
+html.theme-retro .tb-btn,
+html.theme-retro .dashboard-action-groups button,
+html.theme-retro .dashboard-action-groups .dashboard-icon-btn,
+html.theme-retro .dashboard-reset-btn,
+html.theme-retro #facilitySortBtn,
+html.theme-retro .dashboard-complete-actions button {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  min-height: 24px !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: var(--white) !important;
+  color: var(--ink) !important;
+  border: 0 !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--mist) !important;
+  transform: none !important;
+  vertical-align: middle !important;
+}
+html.theme-retro .tb-btn svg,
+html.theme-retro .dashboard-action-groups button svg,
+html.theme-retro .dashboard-complete-actions button svg {
+  width: 14px !important;
+  height: 14px !important;
+  margin: 0 0 2px !important;
+}
+html.theme-retro .dashboard-action-groups,
+html.theme-retro .dashboard-action-groups > *,
+html.theme-retro .tb-group,
+html.theme-retro .tb-more,
+html.theme-retro .dashboard-complete-actions,
+html.theme-retro .list-search-wrap {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 4px !important;
+  height: 24px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  top: auto !important;
+  transform: none !important;
+}
+html.theme-retro .dashboard-action-groups {
+  gap: 8px !important;
+}
+html.theme-retro .tb-group {
+  gap: 4px !important;
+}
+
+html.theme-retro .dashboard-action-divider,
+html.theme-retro .tb-sep {
+  height: 16px !important;
+  width: 2px !important;
+  margin: 0 !important;
+  background: var(--mist) !important;
+}
+html.theme-retro .dashboard-action-groups button:hover,
+html.theme-retro .tb-btn:hover,
+html.theme-retro .dashboard-complete-actions button:hover {
+  background: var(--yellow) !important;
+}
+html.theme-retro body {
+  background-image: radial-gradient(var(--dusk) 1.5px, transparent 1.5px) !important;
+}
+html.theme-retro body .list-search-wrap,
+html.theme-retro body .list-search-toggle,
+html.theme-retro body .dashboard-reset-btn,
+html.theme-retro body #facilitySortWrap,
+html.theme-retro body #facilitySortBtn {
+  width: 24px !important;
+  height: 24px !important;
+  min-width: 24px !important;
+  flex: 0 0 24px !important;
+}
+html.theme-retro body .dashboard-primary-actions.tb-group,
+html.theme-retro body .dashboard-secondary-actions,
+html.theme-retro body .dashboard-complete-actions,
+html.theme-retro body #todayRoutineSummaryBar .tb-group {
+  gap: 4px !important;
+}
+/* 카테고리 점 · 링크 아이콘도 빈티지 톤으로 */
+html.theme-retro .dash-cat-head .rounded-full {
+  width: 6px !important;
+  height: 6px !important;
+  filter: saturate(0.35) brightness(1.15);
+  box-shadow: 0 0 0 1px var(--ink);
+}
+html.theme-retro .dash-link-btn,
+html.theme-retro .dash-link-btn svg,
+html.theme-retro .dash-row [class*="text-indigo"],
+html.theme-retro .dash-row [class*="text-blue"] {
+  color: var(--slate) !important;
+}
+html.theme-retro .dash-row:hover .dash-link-btn,
+html.theme-retro .dash-row:hover .dash-link-btn svg {
+  color: var(--ink) !important;
+}
+html.theme-retro .dashboard-tab-strip .dashboard-tab:not(.chrome-tab-active) {
+  background: var(--navy) !important;
+  box-shadow: inset 0 -3px 0 var(--mist) !important;
+}
+
+html.theme-retro .memo-pinned-box {
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--orange) !important;
+}
+html.theme-retro .dash-lcode {
+  color: var(--yellow) !important;
+}
+html.theme-retro body .dashboard-tab.chrome-tab-active {
+  background: var(--orange) !important;
+  box-shadow:
+    inset 0 0 0 2px var(--ink),
+    inset 0 -4px 0 var(--blue) !important;
+}
+html.theme-retro body .dashboard-tab-add-button {
+  background: var(--blue) !important;
+}
