@@ -25,7 +25,7 @@ body {
   --dashboard-border: #e2e8f0;
   --dashboard-text: #475569;
   --dashboard-tab-h: 28px;
-  --dashboard-section-h: 39px;
+  --dashboard-section-h: 35px;
   --dashboard-side-pad: 14px;
   --dashboard-text-size: 12.5px;
   --dashboard-label-size: 12px;
@@ -571,14 +571,14 @@ body.memo-pinned {
   height: 14px !important;
 }
 .dashboard-list-body {
-  padding: 11px var(--dashboard-side-pad) 10px !important;
+  padding: 7px var(--dashboard-side-pad) 10px !important;
   gap: 8px !important;
   box-sizing: border-box;
 }
 .dashboard-section-header {
   height: var(--dashboard-section-h) !important;
   min-height: var(--dashboard-section-h);
-  padding: 0 2px 8px !important;
+  padding: 0 2px 4px !important;
   margin: 0 !important;
   display: flex;
   align-items: center;
