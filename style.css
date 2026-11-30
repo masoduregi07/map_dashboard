@@ -4816,3 +4816,8 @@ body.rb-active * {
 #doneCard > .dashboard-list-body {
   row-gap: 0 !important;
 }
+
+/* 화면 위 여백: 루틴 바가 너무 아래 있지 않게 (24 → 10px) */
+body {
+  padding-top: 10px !important;
+}
