@@ -561,3 +561,6 @@ html.theme-retro .chrome-tab-active .tab-count {
   background: var(--white) !important;
   box-shadow: inset 0 0 0 1px var(--ink);
 }
+html.theme-retro .dashboard-head-row + .dashboard-list-body {
+  padding-top: 4px !important;
+}

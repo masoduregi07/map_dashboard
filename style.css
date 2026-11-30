@@ -4764,7 +4764,12 @@ body.rb-active * {
   height: 14px !important;
 }
 .dashboard-head-row + .dashboard-list-body {
-  padding-top: 10px !important;
+  padding-top: 4px !important;
+}
+/* 머리 줄 바로 아래 카테고리가 붙도록 목록 위 여백 제거 */
+#todoContainer,
+#doneContainer {
+  margin-top: 0 !important;
 }
 
 /* 탭 옆 진행 중 개수 */
@@ -4796,7 +4801,7 @@ body.rb-active * {
 #doneCard .dashboard-section-header {
   height: 32px !important;
   min-height: 32px !important;
-  margin: 0 calc(var(--dashboard-side-pad) * -1) 2px !important;
+  margin: 0 calc(var(--dashboard-side-pad) * -1) 4px !important;
   padding: 0 8px 0 var(--dashboard-side-pad) !important;
   background: #e8edf3;
   border-bottom: 1px solid #d9e1ea !important;
@@ -4807,4 +4812,7 @@ body.rb-active * {
 .dashboard-head-row .list-search-popover {
   top: calc(100% + 6px);
   bottom: auto;
+}
+#doneCard > .dashboard-list-body {
+  row-gap: 0 !important;
 }
