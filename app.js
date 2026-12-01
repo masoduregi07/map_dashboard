@@ -940,6 +940,7 @@
       switchAddTab('single');
       updateSingleCatDot();
       document.getElementById('textModal').classList.remove('hidden');
+      coordAutoFromClipboard({ onlyIfEmpty: true });   // 이미 복사해 둔 좌표가 있으면 바로 주소로
       setTimeout(() => { const lc = document.getElementById('singleLCode'); if (lc) lc.focus(); }, 30); 
     }
     
@@ -1009,6 +1010,61 @@
 
       return { lat, lng };
     }
+
+    /* ===== 좌표 자동 주소 변환 =====
+       추가 창·정보 수정 창이 열려 있을 때, 클립보드에 좌표가 있거나 새로 복사하면
+       좌표 칸을 채우고 바로 주소로 바꿈. 좌표 칸에 붙여넣어도 바로 변환.
+       같은 클립보드 내용은 한 번만 씀 (다음 항목에 옛 좌표가 다시 들어가지 않게). */
+    let coordAutoLastText = '';
+    const COORD_AUTO_TARGETS = [
+      { modal: 'textModal', coord: 'singleCoordinate', addr: 'singleAddress', convert: () => convertSingleCoordinateToAddress() },
+      { modal: 'infoEditModal', coord: 'modalCoordinateInput', addr: 'modalAddressInput', convert: () => convertModalCoordinateToAddress() },
+    ];
+    function coordAutoTarget() {
+      return COORD_AUTO_TARGETS.find(t => { const m = document.getElementById(t.modal); return m && !m.classList.contains('hidden'); }) || null;
+    }
+    function coordAutoFormat(c) { return `${c.lat}, ${c.lng}`; }
+    async function coordAutoApply(text, { onlyIfEmpty = false } = {}) {
+      const t = coordAutoTarget(); if (!t) return false;
+      const v = String(text || '').trim();
+      if (!v || v === coordAutoLastText) return false;
+      const c = coordParse(v); if (!c) return false;
+      const coordInput = document.getElementById(t.coord);
+      if (!coordInput) return false;
+      if (onlyIfEmpty && coordInput.value.trim()) return false;
+      coordAutoLastText = v;
+      const formatted = coordAutoFormat(c);
+      if (coordInput.value.trim() === formatted && document.getElementById(t.addr)?.value.trim()) return false;
+      coordInput.value = formatted;
+      await t.convert();
+      return true;
+    }
+    async function coordAutoFromClipboard(opts) {
+      if (!coordAutoTarget()) return;
+      try {
+        if (!document.hasFocus()) return;
+        const perm = await clipReadPerm(window);
+        if (perm === 'denied') return;
+        const text = await navigator.clipboard.readText();
+        await coordAutoApply(text, opts);
+      } catch (e) {}
+    }
+    // 창을 다른 프로그램에서 복사하고 돌아왔을 때 · 이 페이지 안에서 복사했을 때
+    window.addEventListener('focus', () => setTimeout(() => coordAutoFromClipboard(), 120));
+    document.addEventListener('copy', () => {
+      const sel = String(document.getSelection ? document.getSelection() : '').trim();
+      setTimeout(() => { if (sel) coordAutoApply(sel); else coordAutoFromClipboard(); }, 30);
+    });
+    // 좌표 칸에 붙여넣기 · 직접 입력: 좌표 모양이 되면 바로 변환
+    document.addEventListener('paste', e => {
+      const t = COORD_AUTO_TARGETS.find(x => e.target && e.target.id === x.coord); if (!t) return;
+      const text = (e.clipboardData && e.clipboardData.getData('text')) || '';
+      const c = coordParse(text); if (!c) return;
+      e.preventDefault();
+      coordAutoLastText = text.trim();
+      e.target.value = coordAutoFormat(c);
+      t.convert();
+    });
 
     async function convertSingleCoordinateToAddress() {
       const coordinateInput = document.getElementById('singleCoordinate');
@@ -1214,6 +1270,7 @@
       syncModalZoneCheck();
       updateModalCatDot();
       document.getElementById('infoEditModal').classList.remove('hidden');
+      coordAutoFromClipboard({ onlyIfEmpty: true });
       setTimeout(() => { const nm = document.getElementById('modalHouseNmInput'); if (nm) { nm.focus(); const v = nm.value.length; nm.setSelectionRange(v, v); } }, 30);
     }
 
