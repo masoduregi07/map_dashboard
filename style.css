@@ -4821,3 +4821,183 @@ body.rb-active * {
 body {
   padding-top: 10px !important;
 }
+
+/* ===== 추가 창 · 정보 수정 창: 2열 격자 통일 · 입력칸 30px · 칸 이름 11px · 단추 28px · LCode~좌표 묶음 상자 ===== */
+:is(#textModal, #infoEditModal) .em-panel {
+  max-width: 420px !important;
+}
+:is(#textModal, #infoEditModal) .em-body {
+  padding: 14px 16px 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+:is(#textModal, #infoEditModal) .em-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 148px !important;
+  gap: 8px !important;
+  margin: 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-field {
+  margin: 0 !important;
+  min-width: 0;
+  width: auto !important;
+}
+:is(#textModal, #infoEditModal) .em-label,
+:is(#textModal, #infoEditModal) .em-label-row {
+  height: 16px !important;
+  margin: 0 0 4px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  color: #64748b !important;
+  line-height: 16px !important;
+  display: flex;
+  align-items: center;
+}
+:is(#textModal, #infoEditModal) .em-label-row .em-label {
+  margin: 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-checks {
+  margin-left: auto !important;
+  display: flex;
+  gap: 8px;
+}
+:is(#textModal, #infoEditModal) .em-check {
+  font-size: 11px !important;
+  color: #64748b !important;
+  gap: 3px !important;
+  display: inline-flex;
+  align-items: center;
+}
+:is(#textModal, #infoEditModal) .em-check input {
+  width: 12px;
+  height: 12px;
+  margin: 0;
+}
+:is(#textModal, #infoEditModal) .em-check + .em-check::before {
+  display: none !important;
+}
+:is(#textModal, #infoEditModal) input[type="text"],
+:is(#textModal, #infoEditModal) select {
+  height: 30px !important;
+  padding: 0 9px !important;
+  font-size: 12px !important;
+  line-height: 28px !important;
+  border: 1px solid #cbd5e1 !important;
+  border-radius: 7px !important;
+  box-sizing: border-box;
+}
+:is(#textModal, #infoEditModal) .em-cat-wrap select {
+  padding-left: 22px !important;
+}
+:is(#textModal, #infoEditModal) .em-cat-dot {
+  left: 9px !important;
+}
+:is(#textModal, #infoEditModal) .em-group {
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 2px 0 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-coord-wrap {
+  position: relative;
+  display: block !important;
+}
+:is(#textModal, #infoEditModal) .em-coord-wrap input {
+  width: 100% !important;
+  padding-right: 30px !important;
+}
+:is(#textModal, #infoEditModal) .em-coord-wrap button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 26px !important;
+  height: 26px !important;
+}
+:is(#textModal, #infoEditModal) .em-foot {
+  padding: 12px 16px 14px !important;
+  gap: 6px !important;
+  border-top: 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-btn {
+  height: 28px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  min-width: 0 !important;
+  border-radius: 7px !important;
+}
+#textModal .em-head-tabs {
+  padding: 0 8px 0 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-label-row {
+  gap: 10px;
+}
+:is(#textModal, #infoEditModal) .em-checks {
+  margin-left: 0 !important;
+  gap: 10px;
+}
+:is(#textModal, #infoEditModal) .em-label-row::before,
+:is(#textModal, #infoEditModal) .em-label-row::after,
+:is(#textModal, #infoEditModal) .em-checks::before,
+:is(#textModal, #infoEditModal) .em-checks::after,
+:is(#textModal, #infoEditModal) .em-label-row .em-label::after {
+  display: none !important;
+  content: none !important;
+}
+:is(#textModal, #infoEditModal) .em-checks {
+  border-left: 0 !important;
+  padding-left: 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-check {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+}
+
+:is(#textModal, #infoEditModal) .em-group {
+  margin: 0 !important;
+}
+
+/* 주소/좌표와 링크 사이 구분선 */
+
+/* LCode~좌표 묶음: 선 없는 채운 상자 */
+:is(#textModal, #infoEditModal) .em-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  background: #f1f5f9;
+  border-radius: 10px;
+}
+:is(#textModal, #infoEditModal) .em-box input[type="text"],
+:is(#textModal, #infoEditModal) .em-box select {
+  background-color: #fff !important;
+}
+
+:is(#textModal, #infoEditModal) .em-group-title {
+  display: none !important;
+}
+/* 정보 수정 창 머리: 추가 창 탭 머리와 같은 높이감 */
+#infoEditModal .em-head {
+  padding: 8px 8px 8px 16px !important;
+  min-height: 0 !important;
+}
+#infoEditModal .em-head h3 {
+  font-size: 13px !important;
+}
+#infoEditModal .em-tab-move select {
+  width: auto !important;
+  min-width: 0 !important;
+  field-sizing: content;
+  height: 26px !important;
+  padding: 0 24px 0 8px !important;
+  font-size: 12px !important;
+}
+#infoEditModal .em-head .em-close,
+#infoEditModal .em-head button[aria-label="닫기"] {
+  width: 28px !important;
+  height: 28px !important;
+}
