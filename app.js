@@ -915,7 +915,7 @@
       
       const titleEl = document.getElementById('modalAddTitle');
       if (titleEl) {
-        titleEl.innerText = isDoneTarget ? '리스트 추가 (작업 완료)' : '리스트 추가';
+        titleEl.innerHTML = isDoneTarget ? '리스트 추가 <span class="em-done-chip">완료</span>' : '리스트 추가';
       }
 
       document.getElementById('rawTextInput').value = '';

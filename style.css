@@ -5001,3 +5001,143 @@ body {
   width: 28px !important;
   height: 28px !important;
 }
+
+/* ===== 추가 창 머리: 회색 트랙 위 흰 칸(전환 단추) + 가운데 맞춘 X ===== */
+#textModal .em-head.em-head-tabs {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 9px 0 16px !important;
+  border-bottom: 0 !important;
+  background: #fff !important;
+}
+#textModal .modal-add-tabbar {
+  height: 30px !important;
+  align-items: center !important;
+  gap: 2px;
+  padding: 2px !important;
+  background: #f1f5f9;
+  border-radius: 8px;
+  box-sizing: border-box;
+}
+#textModal .modal-add-tab {
+  height: 26px !important;
+  margin: 0 !important;
+  padding: 0 10px !important;
+  border: 0 !important;
+  border-radius: 6px !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  gap: 5px !important;
+  box-shadow: none !important;
+}
+#textModal .modal-add-tab::before,
+#textModal .modal-add-tab::after {
+  display: none !important;
+}
+#textModal .modal-add-tab.chrome-tab-active {
+  background: #fff !important;
+  color: #1e293b !important;
+  font-weight: 700 !important;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.04) !important;
+}
+#textModal .modal-add-tab .modal-tab-icon {
+  width: 14px !important;
+  height: 14px !important;
+  flex: 0 0 14px !important;
+}
+#textModal .em-done-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: #dcfce7;
+  color: #15803d;
+  font-size: 10px;
+  font-weight: 700;
+}
+#textModal .em-head .em-x {
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 !important;
+  position: static !important;
+  border-radius: 7px !important;
+  color: #94a3b8 !important;
+}
+#textModal .em-head .em-x:hover {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+#textModal .em-head .em-x .ph-x {
+  width: 14px !important;
+  height: 14px !important;
+}
+#textModal .em-body {
+  padding-top: 2px !important;
+}
+
+/* 정보 수정 창 머리: 추가 창과 같은 높이·여백·X */
+#infoEditModal .em-head {
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 9px 0 16px !important;
+  border-bottom: 0 !important;
+  background: #fff !important;
+}
+#infoEditModal .em-head h3 {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin: 0 !important;
+  font-size: 13px !important;
+  line-height: 1 !important;
+}
+#infoEditModal .em-head h3 svg {
+  width: 14px !important;
+  height: 14px !important;
+}
+#infoEditModal .em-tab-move {
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 6px !important;
+  height: 30px;
+  margin: 0 !important;
+}
+#infoEditModal .em-tab-move select {
+  height: 28px !important;
+}
+#infoEditModal .em-head .em-x {
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  margin: 0 0 0 auto !important;
+  position: static !important;
+  border-radius: 7px !important;
+  color: #94a3b8 !important;
+}
+#infoEditModal .em-head .em-x:hover {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+}
+#infoEditModal .em-head .em-x .ph-x {
+  width: 14px !important;
+  height: 14px !important;
+}
+#infoEditModal .em-body {
+  padding-top: 2px !important;
+}
