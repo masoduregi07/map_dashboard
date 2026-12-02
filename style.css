@@ -4824,7 +4824,7 @@ body {
 
 /* ===== 추가 창 · 정보 수정 창: 2열 격자 통일 · 입력칸 30px · 칸 이름 11px · 단추 28px · LCode~좌표 묶음 상자 ===== */
 :is(#textModal, #infoEditModal) .em-panel {
-  max-width: 420px !important;
+  max-width: 520px !important;
 }
 :is(#textModal, #infoEditModal) .em-body {
   padding: 14px 16px 4px !important;
@@ -4834,7 +4834,7 @@ body {
 }
 :is(#textModal, #infoEditModal) .em-row {
   display: grid !important;
-  grid-template-columns: minmax(0, 1fr) 148px !important;
+  grid-template-columns: minmax(0, 1fr) 188px !important;
   gap: 8px !important;
   margin: 0 !important;
 }
@@ -5196,4 +5196,9 @@ body {
   padding-top: 0 !important;
   height: 17px !important;
   line-height: 17px !important;
+}
+/* 좌표 칸: '38.072862, 128.628186' 한 줄이 다 보이게 */
+:is(#textModal, #infoEditModal) .em-coord-wrap input {
+  font-size: 11.5px !important;
+  letter-spacing: -0.01em;
 }
