@@ -5217,3 +5217,16 @@ body {
 :is(#textModal, #infoEditModal) .em-foot {
   padding: 14px 16px 16px !important;
 }
+
+/* 우클릭 메뉴: 삭제 (빨간색) */
+.row-ctx button.is-danger,
+.row-ctx button.is-danger svg {
+  color: #dc2626;
+}
+.row-ctx button.is-danger:hover {
+  background: #fef2f2;
+}
+.row-ctx button.is-danger:hover,
+.row-ctx button.is-danger:hover svg {
+  color: #b91c1c;
+}

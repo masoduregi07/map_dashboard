@@ -1301,14 +1301,6 @@
       if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && modal.contains(e.target)) { e.preventDefault(); saveItemInfo(); }
     });
     
-    async function deleteFromInfoModal() {
-      const id = document.getElementById('modalInfoItemId').value;
-      const item = getTasks().find(d => d.id === id);
-      if (!item) { closeInfoEditModal(); return; }
-      await deleteSingleItem(id, item.houseNm);
-      if (!getTasks().some(d => d.id === id)) closeInfoEditModal();
-    }
-
     function closeInfoEditModal() { document.getElementById('infoEditModal').classList.add('hidden'); }
 
     async function convertModalCoordinateToAddress() {
@@ -2879,7 +2871,8 @@
         ungroup: sv('<path d="M92,144a12,12,0,0,1,12-12h48a12,12,0,0,1,0,24H104A12,12,0,0,1,92,144ZM236,88V200.89A19.13,19.13,0,0,1,216.89,220H39.38A19.41,19.41,0,0,1,20,200.62V52A20,20,0,0,1,40,32H92.41a20,20,0,0,1,15,6.71l26,29.29H216A20,20,0,0,1,236,88ZM44,68h57.28L90.61,56H44ZM212,92H44V196H212Z"/>'),
         folder: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM44,56H90.61l10.67,12H44ZM212,196H44V92H212Z"/>'),
         select: sv('<path d="M79.51,144.49a12,12,0,1,1,17-17L112,143l47.51-47.52a12,12,0,0,1,17,17l-56,56a12,12,0,0,1-17,0ZM228,48V208a20,20,0,0,1-20,20H48a20,20,0,0,1-20-20V48A20,20,0,0,1,48,28H208A20,20,0,0,1,228,48Zm-24,4H52V204H204Z"/>'),
-        rename: sv('<path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z"/>')
+        rename: sv('<path d="M230.14,70.54,185.46,25.85a20,20,0,0,0-28.29,0L33.86,149.17A19.85,19.85,0,0,0,28,163.31V208a20,20,0,0,0,20,20H92.69a19.86,19.86,0,0,0,14.14-5.86L230.14,98.82a20,20,0,0,0,0-28.28ZM91,204H52V165l84-84,39,39ZM192,103,153,64l18.34-18.34,39,39Z"/>'),
+        trash: sv('<path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"/>')
       };
       let menu = null, ctx = null, pos = { x: 0, y: 0 };
       const close = () => { if (menu) { menu.hidden = true; menu.innerHTML = ''; } ctx = null; };
@@ -2896,7 +2889,8 @@
         const n = selectedItemIds.size, cnt = n > 1 ? `${n}개` : '', sel = selItems();
         const canGroup = sel.some(i => !i.isDone), hasG = sel.some(i => !i.isDone && sgName(i));
         menu.innerHTML = btn('sheet', IC.sheet, '시트 복사', cnt) + btn('names', IC.names, '이름 복사', cnt)
-          + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '');
+          + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '')
+          + SEP + btn('delete', IC.trash, '삭제', cnt, ' class="is-danger"');
         place();
       };
       const showGroup = () => {
@@ -2927,6 +2921,7 @@
           if (act === 'sheet') copySelectedSheetData();
           else if (act === 'names') copySelectedNames();
           else if (act === 'ungroup') sgUngroupSelected();
+          else if (act === 'delete') deleteSelectedItems();
           else if (act === 'pick') sgAssign(b.dataset.g);
           else if (act === 'sgsel' && c) sgSelectAll(c.cat, c.g);
           else if (act === 'unwrap' && c) sgUnwrap(c.cat, c.g);
@@ -2961,6 +2956,19 @@
       window.addEventListener('scroll', e => { if (menu && !menu.hidden && !menu.contains(e.target)) close(); }, true);
       window.addEventListener('resize', close); window.addEventListener('blur', () => { if (!(menu && menu.contains(document.activeElement))) close(); });
     })();
+
+    /* ===== 우클릭 메뉴 → 선택한 항목 삭제 (1개면 이름, 여러 개면 개수로 확인) ===== */
+    async function deleteSelectedItems() {
+      const ids = new Set([...selectedItemIds].map(String));
+      const items = getTasks().filter(i => ids.has(String(i.id)));
+      if (!items.length) return;
+      const msg = items.length === 1 ? `'${items[0].houseNm || items[0].lCode || '항목'}' 삭제?` : `선택한 항목 ${items.length}개 삭제?`;
+      if (!await uiConfirm(msg, { title: '항목 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      saveTasks(getTasks().filter(i => !ids.has(String(i.id))));
+      selectedItemIds.clear();
+      renderList();
+      showToast(items.length === 1 ? '항목 삭제됨' : `${items.length}개 삭제됨`);
+    }
 
     /* ===== 선택한 항목의 아파트 이름만 복사 (선택 순서, 한 줄에 하나) ===== */
     function copySelectedNames() {
