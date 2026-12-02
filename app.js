@@ -568,8 +568,8 @@
           chipsContainer.innerHTML = `<span class="text-[11px] text-slate-400 italic font-medium">등록된 루틴 항목 없음</span>`;
         } else {
           chipsContainer.innerHTML = todayList.map(item => `
-            <span class="px-2.5 py-0.5 rounded text-[11px] border shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-slate-50 text-slate-700 border-slate-200 font-semibold shadow-2xs">
-              <span class="text-slate-400 text-[10px]">•</span>
+            <span class="rt-chip rounded text-[11px] border shrink-0 whitespace-nowrap flex items-center gap-1.5 bg-slate-50 text-slate-700 border-slate-200 font-semibold shadow-2xs">
+              <span class="rt-dot" aria-hidden="true"></span>
               <span>${typeof item === 'object' ? item.text : item}</span>
             </span>
           `).join('');

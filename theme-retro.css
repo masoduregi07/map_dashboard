@@ -439,7 +439,7 @@ html.theme-retro .dashboard-action-groups button svg,
 html.theme-retro .dashboard-complete-actions button svg {
   width: 14px !important;
   height: 14px !important;
-  margin: 0 0 2px !important;
+  margin: 0 0 4px !important;
 }
 html.theme-retro .dashboard-action-groups,
 html.theme-retro .dashboard-action-groups > *,
@@ -563,4 +563,16 @@ html.theme-retro .chrome-tab-active .tab-count {
 }
 html.theme-retro .dashboard-head-row + .dashboard-list-body {
   padding-top: 4px !important;
+}
+
+/* 정배열 (갈무리 글꼴 기준 측정) */
+html.theme-retro .tab-count {
+  padding: 1px 4px 0 !important;
+}
+html.theme-retro #summaryTodayLabel > span {
+  padding: 1px 3px 0 !important;
+}
+html.theme-retro .dash-name-text {
+  position: relative;
+  top: 1px;
 }
