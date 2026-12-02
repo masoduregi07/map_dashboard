@@ -5202,3 +5202,18 @@ body {
   font-size: 11.5px !important;
   letter-spacing: -0.01em;
 }
+
+/* 추가 · 정보 수정 창: 위 모서리 둥글게(머리 흰 배경이 모서리를 덮던 문제), 위 여백을 좌우 · 아래 여백과 맞춤 */
+:is(#textModal, #infoEditModal) .em-panel {
+  overflow: hidden;
+}
+:is(#textModal, #infoEditModal) .em-head,
+#textModal .em-head.em-head-tabs {
+  height: auto !important;
+  min-height: 0 !important;
+  padding: 16px 10px 12px 16px !important;
+  border-radius: 12px 12px 0 0 !important;
+}
+:is(#textModal, #infoEditModal) .em-foot {
+  padding: 14px 16px 16px !important;
+}
