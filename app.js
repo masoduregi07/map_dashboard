@@ -76,6 +76,39 @@
     }
     document.addEventListener('DOMContentLoaded', syncThemeMenu);
 
+    /* ===== 입력 필요 표시: 칸을 분홍색으로 + 칸 아래 미니 창 (값을 넣을 때까지 유지) =====
+       fieldHint(입력칸, 메시지, 확인함수?)  확인함수가 true를 돌려줄 때 사라짐 (기본: 값이 비어 있지 않으면) */
+    function fieldHint(el, msg, isOk) {
+      if (!el) return;
+      const ok = isOk || (v => String(v).trim() !== '');
+      const host = el.closest('.em-field') || el.parentElement;
+      fieldHintClear(el);
+      el.classList.add('field-need');
+      const tip = document.createElement('div');
+      tip.className = 'field-hint';
+      tip.setAttribute('role', 'alert');
+      tip.textContent = msg;
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
+      host.appendChild(tip);
+      const r = el.getBoundingClientRect(), hr = host.getBoundingClientRect();
+      tip.style.left = (r.left - hr.left) + 'px';
+      tip.style.top = (r.bottom - hr.top + 6) + 'px';
+      requestAnimationFrame(() => tip.classList.add('is-in'));
+      const onInput = () => { if (ok(el.value)) fieldHintClear(el); };
+      el._fieldHint = { tip, onInput };
+      el.addEventListener('input', onInput);
+    }
+    function fieldHintClear(el) {
+      const h = el && el._fieldHint; if (!h) return;
+      el.removeEventListener('input', h.onInput);
+      h.tip.remove();
+      el.classList.remove('field-need');
+      el._fieldHint = null;
+    }
+    function fieldHintClearAll(root) {
+      (root || document).querySelectorAll('.field-need').forEach(fieldHintClear);
+    }
+
     // 저장: 실패해도(저장 공간 부족 등) 멈추지 않고 화면에 알려줌
     let storeWarnAt = 0;
     function storeSet(key, value) {
@@ -910,7 +943,8 @@
       }
     }
 
-    function openTextInputModal(isDoneTarget = false) { 
+    function openTextInputModal(isDoneTarget = false) {
+      fieldHintClearAll(document.getElementById('textModal')); 
       isTargetDoneForAdd = isDoneTarget;
       
       const titleEl = document.getElementById('modalAddTitle');
@@ -958,7 +992,8 @@
       if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && single && single.contains(e.target) && !single.classList.contains('hidden')) { e.preventDefault(); processSingleAdd(); }
     });
 
-    function closeTextInputModal() { document.getElementById('textModal').classList.add('hidden'); }
+    function closeTextInputModal() {
+      fieldHintClearAll(document.getElementById('textModal')); document.getElementById('textModal').classList.add('hidden'); }
 
     function switchAddTab(mode) {
       const batchView = document.getElementById('addView-batch');
@@ -1036,6 +1071,7 @@
       const formatted = coordAutoFormat(c);
       if (coordInput.value.trim() === formatted && document.getElementById(t.addr)?.value.trim()) return false;
       coordInput.value = formatted;
+      fieldHintClear(coordInput);
       await t.convert();
       return true;
     }
@@ -1063,6 +1099,7 @@
       e.preventDefault();
       coordAutoLastText = text.trim();
       e.target.value = coordAutoFormat(c);
+      fieldHintClear(e.target);
       t.convert();
     });
 
@@ -1074,7 +1111,7 @@
 
       const coords = parseLatitudeLongitude(coordinateInput.value);
       if (!coords) {
-        uiAlert('좌표를 "위도, 경도" 순서로 입력하기.\n예: 37.4979, 127.0276');
+        fieldHint(coordinateInput, '"위도, 경도" 순서로 입력 · 예: 37.4979, 127.0276', v => !!parseLatitudeLongitude(v));
         coordinateInput.focus();
         return;
       }
@@ -1208,14 +1245,12 @@
       let customUrl = document.getElementById('singleUrl').value.trim();
       const hasNoMap = document.getElementById('singleNoMapCheck').checked;
 
-      if (!lCodeRaw) {
-        uiAlert('Lcode (식별코드)를 입력하기.');
-        document.getElementById('singleLCode').focus();
-        return;
-      }
-      if (!houseNm) {
-        uiAlert('이름을 입력하기.');
-        document.getElementById('singleHouseNm').focus();
+      const missing = [];
+      if (!lCodeRaw) missing.push(['singleLCode', 'LCode 입력 필요']);
+      if (!houseNm) missing.push(['singleHouseNm', '이름 입력 필요']);
+      if (missing.length) {
+        missing.forEach(([id, m]) => fieldHint(document.getElementById(id), m));
+        document.getElementById(missing[0][0]).focus();
         return;
       }
 
@@ -1246,6 +1281,7 @@
     }
 
     function openInfoEditModal(id, currentLCode, currentNm, currentSchedule, currentAddress, currentCoordinate, hasNoMap, currentUrl, currentCategory) {
+      fieldHintClearAll(document.getElementById('infoEditModal'));
       document.getElementById('modalInfoItemId').value = id;
       document.getElementById('modalLCodeInput').value = currentLCode || '';
       document.getElementById('modalHouseNmInput').value = currentNm || '';
@@ -1301,7 +1337,8 @@
       if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && modal.contains(e.target)) { e.preventDefault(); saveItemInfo(); }
     });
     
-    function closeInfoEditModal() { document.getElementById('infoEditModal').classList.add('hidden'); }
+    function closeInfoEditModal() {
+      fieldHintClearAll(document.getElementById('infoEditModal')); document.getElementById('infoEditModal').classList.add('hidden'); }
 
     async function convertModalCoordinateToAddress() {
       const coordinateInput = document.getElementById('modalCoordinateInput');
@@ -1311,7 +1348,7 @@
 
       const coords = parseLatitudeLongitude(coordinateInput.value);
       if (!coords) {
-        uiAlert('좌표를 "위도, 경도" 순서로 입력하기.\n예: 37.4979, 127.0276');
+        fieldHint(coordinateInput, '"위도, 경도" 순서로 입력 · 예: 37.4979, 127.0276', v => !!parseLatitudeLongitude(v));
         coordinateInput.focus();
         return;
       }
@@ -1365,13 +1402,12 @@
       const targetTabId = document.getElementById('modalTabSelect').value;
       const newCategory = document.getElementById('modalCategorySelect').value;
 
-      if (!newLCode) {
-        uiAlert('Lcode (식별코드)를 입력하기.');
-        return;
-      }
-
-      if (!newNm) {
-        uiAlert('이름을 입력하기.');
+      const missing = [];
+      if (!newLCode) missing.push(['modalLCodeInput', 'LCode 입력 필요']);
+      if (!newNm) missing.push(['modalHouseNmInput', '이름 입력 필요']);
+      if (missing.length) {
+        missing.forEach(([id, m]) => fieldHint(document.getElementById(id), m));
+        document.getElementById(missing[0][0])?.focus();
         return;
       }
 
@@ -1574,7 +1610,7 @@
         renderList();
         showToast([parsedEvents.length ? `${parsedEvents.length}개 추가` : '', overwritten ? `${overwritten}개 덮어씀` : ''].filter(Boolean).join(' · ') + '.');
       } else {
-        uiAlert('식별코드(예: 523 353 2156)를 포함하여 입력하기.');
+        fieldHint(document.getElementById('rawTextInput'), '식별코드(예: 523 353 2156)가 들어간 줄 필요', v => /\d{3}\s*\d{3}\s*\d{4}/.test(v));
       }
     }
 
