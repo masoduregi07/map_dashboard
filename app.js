@@ -1103,6 +1103,14 @@
       t.convert();
     });
 
+    // 좌표 → 주소 변환이 끝나면 주소를 클립보드에 바로 복사
+    function copyConvertedAddress(addr) {
+      const done = () => showToast('주소 변환 · 복사됨.');
+      const fail = () => { try { appCalFallbackCopy(addr); done(); } catch (e) { showToast('주소 변환됨 (복사 실패).'); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(addr).then(done, fail);
+      else fail();
+    }
+
     async function convertSingleCoordinateToAddress() {
       const coordinateInput = document.getElementById('singleCoordinate');
       const addressInput = document.getElementById('singleAddress');
@@ -1168,7 +1176,7 @@
 
         addressInput.value = convertedAddress;
         addressInput.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('도로명 주소 입력.');
+        copyConvertedAddress(convertedAddress);
       } catch (error) {
         console.error('Kakao coordinate-to-address error:', error);
         uiAlert(`주소 변환 실패.\n\n${error.message || '알 수 없는 오류.'}`);
@@ -1381,7 +1389,7 @@
         if (!convertedAddress) throw new Error('도로명·지번 주소 모두 못 찾음.');
         addressInput.value = convertedAddress;
         addressInput.dispatchEvent(new Event('input', { bubbles: true }));
-        showToast('도로명 주소 입력.');
+        copyConvertedAddress(convertedAddress);
       } catch (error) {
         console.error('Kakao coordinate-to-address error:', error);
         uiAlert(`주소 변환 실패.\n\n${error.message || '알 수 없는 오류.'}`);
