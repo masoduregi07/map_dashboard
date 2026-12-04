@@ -3468,7 +3468,7 @@
     function sheetClose() {
       const el = document.getElementById('sheetWin'); if (!el) return;
       const r = el.getBoundingClientRect();
-      sheetSave({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: el.classList.contains('is-min') ? (sheetState().h || 520) : Math.round(r.height) });
+      sheetSave({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: el.classList.contains('is-min') ? (sheetState().h || 520) : Math.round(r.height), open: false });
       el.remove();
       document.getElementById('sheetOpenBtn')?.classList.remove('is-on');
     }
@@ -3494,13 +3494,15 @@
         <div class="sheet-body"></div>`;
       document.body.appendChild(win);
       document.getElementById('sheetOpenBtn')?.classList.add('is-on');
+      if (s.min) win.classList.add('is-min');
+      sheetSave({ open: true });   // 열린 상태는 새로고침해도 그대로
       sheetRenderBody(win, !s.url);
       win.querySelector('.sheet-alpha input').oninput = e => { win.style.setProperty('--sheet-alpha', e.target.value); sheetSave({ alpha: +e.target.value }); };
       win.querySelector('.sheet-head').addEventListener('click', e => {
         const b = e.target.closest('[data-act]'); if (!b) return;
         const act = b.dataset.act, st = sheetState();
         if (act === 'close') sheetClose();
-        else if (act === 'min') win.classList.toggle('is-min');
+        else if (act === 'min') sheetSave({ min: win.classList.toggle('is-min') });
         else if (act === 'url') sheetRenderBody(win, true);
         else if (act === 'tab') { if (st.url) window.open(st.url, '_blank', 'noopener'); else showToast('연결된 시트 없음.'); }
       });
@@ -3560,3 +3562,13 @@
         sheetSave({ w: Math.round(win.offsetWidth), h: Math.round(win.offsetHeight) });
       }).observe(win);
     }
+
+    // 새로고침 전에 시트 창이 열려 있었으면 같은 자리·크기·접힘 상태로 다시 엶
+    if (sheetState().open) sheetBuild();
+    // 새로고침·닫기 직전에 지금 자리·크기를 한 번 더 저장
+    addEventListener('pagehide', () => {
+      const el = document.getElementById('sheetWin'); if (!el) return;
+      const r = el.getBoundingClientRect(), patch = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) };
+      if (!el.classList.contains('is-min')) patch.h = Math.round(r.height);
+      sheetSave(patch);
+    });
