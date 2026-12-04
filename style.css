@@ -5534,3 +5534,226 @@ body { background: var(--u-page) !important; }
 #mainDashboardContainer .dash-list { border-color: var(--u-line) !important; border-radius: var(--u-r-ctl) !important; }
 #mainDashboardContainer .dash-cat-head { color: var(--u-ink-2) !important; font-weight: 600 !important; }
 #mainDashboardContainer .dash-lcode { border-radius: 6px !important; background: var(--u-hover) !important; }
+
+/* ===== 트레이 디자인: 파스텔 탭 · 띠 색 쟁반 위 종이 두 장 · 선택 탭은 곡선 밑동으로 종이에 이어짐 ===== */
+:root {
+  --f-page: #edf0f4;
+  --f-band: #dbe2ea;
+  --f-board: #f8fafc;
+  --f-line: #cfd8e3;
+}
+body { background: var(--f-page) !important; }
+#todayRoutineSummaryBar { background: #fff !important; border-color: var(--f-line) !important; }
+#mainDashboardContainer > .grid { background: var(--f-board) !important; border-color: var(--f-line) !important; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06) !important; }
+#mainDashboardContainer > .grid > div { background: var(--f-board) !important; }
+#mainDashboardContainer > .grid > div + div { border-color: var(--f-line) !important; }
+
+/* 머리줄 띠: 한 톤 진한 회색, 탭은 띠 바닥에 붙음 */
+#mainDashboardContainer .dashboard-head-row,
+#doneCard .dashboard-section-header {
+  background: var(--f-band) !important;
+  border-bottom: 1px solid var(--f-line) !important;
+  align-items: flex-end !important;
+}
+#mainDashboardContainer .dashboard-tab-strip { align-items: flex-end !important; align-self: stretch; padding-left: 6px; }
+#mainDashboardContainer .dashboard-action-groups,
+#doneCard .dashboard-complete-actions { align-self: center; }
+#mainDashboardContainer .dashboard-tabbar { align-items: flex-end !important; }
+
+#mainDashboardContainer .dashboard-tab.chrome-tab {
+  height: 32px !important;
+  margin: 0 1px -1px !important;
+  padding: 0 12px !important;
+  border-radius: 9px 9px 0 0 !important;
+  border: 1px solid transparent !important;
+  border-bottom: 0 !important;
+  background: transparent !important;
+  color: #64748b !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab:hover { background: rgba(255, 255, 255, 0.45) !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active {
+  background: var(--f-board) !important;
+  border-color: var(--f-line) !important;
+  color: #0f172a !important;
+  box-shadow: none !important;
+  position: relative;
+  z-index: 1;
+  height: 33px !important;
+}
+#mainDashboardContainer .dashboard-tab-divider { background: #cbd3de !important; }
+
+/* 작업 완료 제목도 같은 탭 모양으로 보드에 이어짐 */
+#doneCard .dashboard-section-header { padding-left: 6px !important; }
+#doneCard .dashboard-section-title {
+  align-self: flex-end;
+  height: 33px;
+  margin-bottom: -1px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--f-board);
+  border: 1px solid var(--f-line);
+  border-bottom: 0;
+  border-radius: 9px 9px 0 0;
+  position: relative;
+  z-index: 1;
+}
+
+/* 보드 안 리스트 묶음은 흰 카드로 떠 보이게 */
+#mainDashboardContainer .dash-list { background: #fff !important; border-color: #e3e8ef !important; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04); }
+
+/* 보정: 탭이 띠 바닥(보드 윗변)에 정확히 붙고, 선택된 탭 아래로는 선이 없게 */
+#mainDashboardContainer .dashboard-head-row,
+#doneCard .dashboard-section-header {
+  border-bottom: 0 !important;
+  box-shadow: inset 0 -1px 0 var(--f-line) !important;
+}
+#mainDashboardContainer > .grid > div:first-child .dashboard-head-row { box-shadow: inset 0 -1px 0 var(--t-line, var(--f-line)) !important; }
+#mainDashboardContainer .dashboard-tab-strip,
+#mainDashboardContainer .dashboard-tabbar,
+#mainDashboardContainer .dashboard-tabbar > div {
+  height: 100% !important;
+  display: flex !important;
+  align-items: flex-end !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab { margin: 0 1px !important; height: 30px !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active { height: 34px !important; }
+#mainDashboardContainer .dashboard-tab-divider { align-self: flex-end !important; margin-bottom: 8px !important; }
+#mainDashboardContainer .dashboard-tab-add-wrap { align-self: flex-end !important; margin-bottom: 3px !important; display: flex; align-items: center; }
+#doneCard .dashboard-section-title { height: 34px !important; min-height: 34px !important; margin-bottom: 0 !important; align-self: flex-end !important; box-sizing: border-box; }
+#doneCard .dashboard-section-header { align-items: flex-end !important; }
+
+/* ===== v3: 색은 탭에만 (보드는 중립 회색 그대로) ===== */
+#mainDashboardContainer .dashboard-tab[data-tone="apt"]  { --t: #8fb0ec; --t-soft: #e3ecfb; --t-ink: #3d5f9e; }
+#mainDashboardContainer .dashboard-tab[data-tone="fac"]  { --t: #efbd7c; --t-soft: #fbeedb; --t-ink: #94622a; }
+#mainDashboardContainer .dashboard-tab[data-tone="park"] { --t: #b9a2ea; --t-soft: #efe8fb; --t-ink: #6a52a6; }
+#mainDashboardContainer .dashboard-tab .tab-category-icon { color: var(--t) !important; opacity: .75; }
+#mainDashboardContainer .dashboard-tab.chrome-tab-active .tab-category-icon { opacity: 1; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active { box-shadow: inset 0 2px 0 var(--t) !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab-active .tab-count { background: var(--t-soft) !important; color: var(--t-ink) !important; }
+#doneCard .dashboard-section-title { box-shadow: inset 0 2px 0 #9fd6b2; }
+#doneCount { background: #e1f3e7 !important; color: #3f7d55 !important; }
+#doneCard .dashboard-section-title > svg { color: #74c08e !important; }
+
+/* ===== v3: 높이 정리 — 띠 36 · 선택 탭 30 · 나머지 탭 28 · 루틴 바 36 ===== */
+#todayRoutineSummaryBar { height: 36px !important; }
+#mainDashboardContainer .dashboard-head-row,
+#doneCard .dashboard-section-header { height: 36px !important; min-height: 36px !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab { height: 28px !important; min-height: 28px !important; padding: 0 10px !important; gap: 6px !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active { height: 30px !important; min-height: 30px !important; }
+#doneCard .dashboard-section-title { height: 30px !important; min-height: 30px !important; padding: 0 10px !important; gap: 6px !important; }
+/* 탭 안쪽: 아이콘 14 · 글자 12 · 배지 18 · 단추 16을 한 줄 가운데에 */
+#mainDashboardContainer .dashboard-tab > *,
+#doneCard .dashboard-section-title > * { align-self: center !important; flex-shrink: 0; }
+#mainDashboardContainer .dashboard-tab .tab-category-icon,
+#doneCard .dashboard-section-title > svg { width: 14px !important; height: 14px !important; margin: 0 !important; }
+#mainDashboardContainer .dashboard-tab .truncate { line-height: 16px !important; }
+#mainDashboardContainer .dashboard-tab button { width: 16px !important; height: 16px !important; padding: 0 !important; margin: 0 !important; display: inline-grid !important; place-items: center; }
+#mainDashboardContainer .dashboard-tab button svg { width: 10px !important; height: 10px !important; }
+#mainDashboardContainer .dashboard-tab-add-wrap { margin-bottom: 2px !important; }
+#mainDashboardContainer .dashboard-tab-add-button { width: 24px !important; height: 24px !important; display: grid !important; place-items: center; }
+#mainDashboardContainer .dashboard-tab-divider { margin-bottom: 7px !important; height: 14px !important; }
+#mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
+#doneCard .dashboard-complete-actions { align-self: center !important; }
+
+/* ===== v3: 작업 없음 상자 — 보드 남은 공간을 채우고 글자는 정중앙 ===== */
+#mainDashboardContainer > .grid > div { display: flex !important; flex-direction: column !important; }
+#mainDashboardContainer > .grid > div > .dashboard-list-body { flex: 1 1 auto !important; display: flex !important; flex-direction: column !important; }
+#todoContainer:has(> .text-center:only-child),
+#doneContainer:has(> .text-center:only-child) { flex: 1 1 auto; display: flex !important; }
+#todoContainer > .text-center:only-child,
+#doneContainer > .text-center:only-child {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+  margin: 0 !important;
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #94a3b8 !important;
+}
+/* 선택 안 된 탭: 보이지 않는 이름 변경 단추 자리까지 없애 빈틈 제거 (이름 변경은 두 번 누르기로 가능) */
+#mainDashboardContainer .dashboard-tab.chrome-tab-inactive .tab-edit-btn { display: none !important; }
+
+/* ===== v4: 탭 내용(아이콘·이름·배지)을 탭 배경 정중앙에 ===== */
+/* 연필 단추는 숨김 (이름 변경은 이름을 두 번 누르기), × 는 배지와 같은 자리에 겹쳐 두고 마우스를 올리면 배지 대신 보임 */
+#mainDashboardContainer .dashboard-tab .tab-edit-btn { display: none !important; }
+#mainDashboardContainer .dashboard-tab .tab-end { display: inline-grid; place-items: center; }
+#mainDashboardContainer .dashboard-tab .tab-end > * { grid-area: 1 / 1; }
+#mainDashboardContainer .dashboard-tab .tab-end > button { visibility: hidden; width: 18px !important; height: 18px !important; border-radius: 999px !important; opacity: 1 !important; }
+#mainDashboardContainer .dashboard-tab:hover .tab-end:has(> button) > .tab-count { visibility: hidden; }
+#mainDashboardContainer .dashboard-tab:hover .tab-end > button { visibility: visible; background: #e7ebf1; color: #64748b !important; }
+#mainDashboardContainer .dashboard-tab .tab-end > button:hover { background: #fde2e2 !important; color: #c2410c !important; }
+/* 배지: 숫자 한 자리는 정원, 두 자리 이상은 좌우 같은 여백의 알약 */
+#mainDashboardContainer .dashboard-tab .tab-count,
+#doneCount { min-width: 18px !important; height: 18px !important; padding: 0 5px !important; box-sizing: border-box !important; line-height: 18px !important; font-variant-numeric: tabular-nums; text-align: center; }
+/* 아이콘 색도 파스텔 계열로 */
+#mainDashboardContainer .dashboard-tab .tab-category-icon { color: var(--t) !important; opacity: 1 !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab-active .tab-category-icon { color: var(--t-ink) !important; }
+#doneCard #doneCount { height: 18px !important; min-height: 18px !important; }
+
+#mainDashboardContainer > .grid { background: var(--f-band) !important; padding: 0 6px 6px !important; gap: 6px !important; }
+#mainDashboardContainer > .grid > div { background: transparent !important; border: 0 !important; min-height: 500px; }
+#mainDashboardContainer > .grid > div + div { border: 0 !important; }
+#mainDashboardContainer .dashboard-head-row, #doneCard .dashboard-section-header { box-shadow: none !important; margin-left: -6px !important; margin-right: -6px !important; padding-left: 6px !important; padding-right: 6px !important; }
+#mainDashboardContainer > .grid > div:first-child .dashboard-head-row { margin-left: -6px !important; margin-right: 0 !important; padding-right: 0 !important; }
+#doneCard .dashboard-section-header { margin: 0 -6px 0 0 !important; padding: 0 8px 0 0 !important; }
+#mainDashboardContainer > .grid > div:first-child > .dashboard-list-body,
+#doneCard #doneContainer {
+  background: var(--f-board) !important; border: 1px solid var(--f-line); border-radius: 8px;
+}
+#doneCard > .dashboard-list-body { padding: 0 !important; background: transparent !important; }
+#doneCard #doneContainer { flex: 1 1 auto; padding: 10px var(--dashboard-side-pad); }
+#mainDashboardContainer > .grid > div:first-child > .dashboard-list-body { border-top-left-radius: 0; }
+#doneCard #doneContainer { border-top-left-radius: 0; }
+#doneCard .dashboard-section-title, #mainDashboardContainer .dashboard-tab.chrome-tab-active { border-bottom: 0 !important; margin-bottom: -1px !important; position: relative; z-index: 1; }
+/* 보정: 종이 네 모서리 둥글게, 탭은 양쪽 모두 종이 안쪽 6px에서 시작, 띠 밑줄 제거 */
+#mainDashboardContainer > .grid > div:first-child .dashboard-head-row,
+#doneCard .dashboard-section-header { box-shadow: none !important; }
+#mainDashboardContainer > .grid > div:first-child > .dashboard-list-body,
+#doneCard #doneContainer { border-radius: 8px !important; }
+#mainDashboardContainer .dashboard-tab-strip { padding-left: 6px !important; }
+#mainDashboardContainer .dashboard-tabbar { padding-left: 0 !important; }
+#doneCard .dashboard-section-header { padding-left: 6px !important; }
+#mainDashboardContainer .dashboard-tabbar > div:first-child > .dashboard-tab.chrome-tab { margin-left: 0 !important; }
+#doneCard #doneContainer { padding: 4px var(--dashboard-side-pad) 10px !important; }
+/* 보정 2: 작업 완료처럼 첫 탭을 종이 왼쪽 끝에 붙이고, 탭 옆선 → 종이 옆선을 한 줄로 */
+:root { --tray-line: #c3cdd9; }
+#mainDashboardContainer .dashboard-tab-strip { padding-left: 0 !important; }
+#doneCard .dashboard-section-header { padding-left: 0 !important; }
+#mainDashboardContainer > .grid > div:first-child > .dashboard-list-body,
+#doneCard #doneContainer { border-color: var(--tray-line) !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active,
+#doneCard .dashboard-section-title { border-color: var(--tray-line) !important; margin-bottom: -1px !important; }
+#mainDashboardContainer > .grid > div:first-child:has(.dashboard-tabbar > div:first-child > .dashboard-tab.chrome-tab-active) > .dashboard-list-body,
+#doneCard #doneContainer { border-top-left-radius: 0 !important; }
+
+/* 보정 3: 선택된 탭 밑동을 곡선으로 보드 윗선에 이음 (각진 이음매 제거)
+   - 탭을 띠 안에 두고(잘림 방지) 보드를 1px 올려 겹침
+   - 탭 양옆 아래에 8px 곡선 조각: 탭 옆선 → 곡선 → 보드 윗선 */
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active,
+#doneCard .dashboard-section-title { margin-bottom: 0 !important; overflow: visible !important; }
+#mainDashboardContainer > .grid > div:first-child > .dashboard-list-body,
+#doneCard #doneContainer { margin-top: -1px !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active::before,
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active::after,
+#doneCard .dashboard-section-title::after {
+  content: '' !important; display: block !important; position: absolute !important;
+  top: auto !important; bottom: 0 !important; width: 8px !important; height: 8px !important;
+  border: 0 !important; box-shadow: none !important; pointer-events: none; z-index: 2; opacity: 1 !important; transform: none !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active::after,
+#doneCard .dashboard-section-title::after {
+  left: 100% !important; right: auto !important;
+  background: radial-gradient(circle at 100% 0, transparent 6.6px, var(--tray-line) 7.2px, var(--tray-line) 7.8px, var(--f-board) 8.4px) !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active::before {
+  right: 100% !important; left: auto !important;
+  background: radial-gradient(circle at 0 0, transparent 6.6px, var(--tray-line) 7.2px, var(--tray-line) 7.8px, var(--f-board) 8.4px) !important;
+}
+/* 보드 왼쪽 끝에 붙은 첫 탭은 왼쪽이 곧은 선 그대로 */
+#mainDashboardContainer .dashboard-tabbar > div:first-child > .dashboard-tab.chrome-tab-active::before { display: none !important; }
