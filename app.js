@@ -3491,7 +3491,8 @@
           <button type="button" class="sheet-btn" data-act="min" title="접기" aria-label="접기">${ico('M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z')}</button>
           <button type="button" class="sheet-btn" data-act="close" title="닫기" aria-label="닫기">${ico('M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z')}</button>
         </div>
-        <div class="sheet-body"></div>`;
+        <div class="sheet-body"></div>
+        <div class="sheet-rz" data-dir="w"></div><div class="sheet-rz" data-dir="e"></div><div class="sheet-rz" data-dir="s"></div><div class="sheet-rz" data-dir="sw"></div><div class="sheet-rz" data-dir="se"></div>`;
       document.body.appendChild(win);
       document.getElementById('sheetOpenBtn')?.classList.add('is-on');
       if (s.min) win.classList.add('is-min');
@@ -3507,6 +3508,7 @@
         else if (act === 'tab') { if (st.url) window.open(st.url, '_blank', 'noopener'); else showToast('연결된 시트 없음.'); }
       });
       sheetBindDrag(win);
+      sheetBindResize(win);
       // 머리줄·주소 입력 화면 위에서 굴려도 뒤 대시보드가 스크롤되지 않게 (시트 안쪽은 CSS가 막음)
       win.addEventListener('wheel', e => e.preventDefault(), { passive: false });
     }
@@ -3542,6 +3544,33 @@
       requestAnimationFrame(() => form.querySelector('.sheet-ask-url').focus());
     }
     // 머리줄 끌어 이동 (끄는 동안 시트가 마우스를 먹지 않게 막음)
+    // 창 끝(왼쪽·오른쪽·아래·아래 모서리)을 끌어 크기 조절. 위쪽은 제목 줄이라 이동만
+    function sheetBindResize(win) {
+      const MINW = 320, MINH = 200;
+      win.querySelectorAll('.sheet-rz').forEach(h => h.addEventListener('mousedown', e => {
+        if (e.button !== 0 || win.classList.contains('is-min')) return;
+        e.preventDefault(); e.stopPropagation();
+        const d = h.dataset.dir, r = win.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+        win.classList.add('is-dragging');
+        document.documentElement.dataset.sheetResize = d;
+        const mv = ev => {
+          const dx = ev.clientX - sx, dy = ev.clientY - sy;
+          if (d.includes('e')) win.style.width = Math.max(MINW, Math.min(r.width + dx, innerWidth - r.left)) + 'px';
+          if (d.includes('w')) {
+            const w = Math.max(MINW, Math.min(r.width - dx, r.right));
+            win.style.width = w + 'px'; win.style.left = (r.right - w) + 'px';
+          }
+          if (d.includes('s')) win.style.height = Math.max(MINH, Math.min(r.height + dy, innerHeight - r.top)) + 'px';
+        };
+        const up = () => {
+          win.classList.remove('is-dragging'); delete document.documentElement.dataset.sheetResize;
+          removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+          const q = win.getBoundingClientRect();
+          sheetSave({ x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) });
+        };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+      }));
+    }
     function sheetBindDrag(win) {
       const head = win.querySelector('.sheet-head');
       head.addEventListener('mousedown', e => {

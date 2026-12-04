@@ -5298,13 +5298,25 @@ textarea.field-need,
   border-radius: 12px;
   box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.08);
   overflow: hidden;
-  resize: both;
   opacity: var(--sheet-alpha, 1);
   transition: opacity 0.15s ease;
 }
 .sheet-win:hover,
 .sheet-win:focus-within { opacity: max(var(--sheet-alpha, 1), 0.92); }
-.sheet-win.is-min { height: auto !important; min-height: 0; resize: none; }
+.sheet-win.is-min { height: auto !important; min-height: 0; }
+/* 크기 조절 손잡이: 왼쪽·오른쪽·아래 가장자리와 아래 두 모서리 (제목 줄은 이동 전용) */
+.sheet-rz { position: absolute; z-index: 2; }
+.sheet-rz[data-dir="w"] { left: 0; top: 36px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.sheet-rz[data-dir="e"] { right: 0; top: 36px; bottom: 10px; width: 6px; cursor: ew-resize; }
+.sheet-rz[data-dir="s"] { left: 10px; right: 10px; bottom: 0; height: 6px; cursor: ns-resize; }
+.sheet-rz[data-dir="sw"] { left: 0; bottom: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+.sheet-rz[data-dir="se"] { right: 0; bottom: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+.sheet-win.is-min .sheet-rz { display: none; }
+/* 끄는 동안 마우스가 손잡이를 벗어나도 커서 유지 */
+html[data-sheet-resize="w"] *, html[data-sheet-resize="e"] * { cursor: ew-resize !important; }
+html[data-sheet-resize="s"] * { cursor: ns-resize !important; }
+html[data-sheet-resize="sw"] * { cursor: nesw-resize !important; }
+html[data-sheet-resize="se"] * { cursor: nwse-resize !important; }
 .sheet-win.is-min .sheet-body { display: none; }
 .sheet-win.is-dragging .sheet-frame { pointer-events: none; }
 .sheet-head {
