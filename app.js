@@ -3520,6 +3520,8 @@
         else if (act === 'tab') { if (st.url) window.open(st.url, '_blank', 'noopener'); else showToast('연결된 시트 없음.'); }
       });
       sheetBindDrag(win);
+      // 머리줄·주소 입력 화면 위에서 굴려도 뒤 대시보드가 스크롤되지 않게 (시트 안쪽은 CSS가 막음)
+      win.addEventListener('wheel', e => e.preventDefault(), { passive: false });
     }
     // 본문: 주소 입력 화면 또는 시트
     function sheetRenderBody(win, asking) {
