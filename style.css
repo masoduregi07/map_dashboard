@@ -5389,33 +5389,148 @@ html[data-sheet-resize="se"] * { cursor: nwse-resize !important; }
 .sheet-ask-actions .sheet-ask-ok { color: #fff; background: #0f172a; }
 .sheet-ask-actions .sheet-ask-ok:hover { background: #4f46e5; }
 
-/* 루틴 바: 테두리 없는 흰 상자 (아래 대시보드와 간격 4px) */
-#todayRoutineSummaryBar {
-  padding: 4px 10px;
-  background: #fff;
-  border-radius: 10px;
+/* ===== 통일 디자인: 재질·모서리·높이 규칙을 한곳에서 (패널 12 · 단추/탭/리스트 8 · 칩/배지 알약) ===== */
+:root {
+  --u-page: #f3f5f8;
+  --u-panel: #ffffff;
+  --u-sub: #f8fafc;
+  --u-hover: #f1f5f9;
+  --u-line: #e5e9f0;
+  --u-r-panel: 12px;
+  --u-r-ctl: 8px;
+  --u-h-head: 40px;
+  --u-h-ctl: 28px;
+  --u-h-chip: 22px;
+  --u-ink: #1e293b;
+  --u-ink-2: #64748b;
+  --u-ink-3: #94a3b8;
+  --u-accent: #2563eb;
+}
+body { background: var(--u-page) !important; }
+
+/* 패널: 루틴 바와 리스트 판을 같은 재질로 */
+#todayRoutineSummaryBar,
+#applicationCalendarView,
+#mainDashboardContainer > .grid {
+  background: var(--u-panel) !important;
+  border: 1px solid var(--u-line) !important;
+  border-radius: var(--u-r-panel) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+#todayRoutineSummaryBar { height: var(--u-h-head); padding: 0 8px 0 14px !important; }
+/* 루틴 바 ↔ 리스트(또는 캘린더) 간격 8px */
+#mainDashboardContainer > :not([hidden]) ~ :not([hidden]) { margin-top: 8px; }
+#mainDashboardContainer > .grid { overflow: hidden; gap: 0 !important; }
+#mainDashboardContainer > .grid > div {
+  background: var(--u-panel) !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+}
+/* 진행 중 · 작업 완료 구분선: 나란히면 세로선, 세로로 쌓이면 가로선 */
+#mainDashboardContainer > .grid > div + div { border-top: 1px solid var(--u-line) !important; }
+@media (min-width: 1024px) {
+  #mainDashboardContainer > .grid > div + div { border-top: 0 !important; border-left: 1px solid var(--u-line) !important; }
 }
 
-/* 진행 중 ↔ 작업 완료: 넓은 화면에서는 카드 한 장으로 합치고 가운데 1px 선으로만 구분 */
-@media (min-width: 1024px) {
-  #mainDashboardContainer > .grid {
-    gap: 0;
-  }
-  #mainDashboardContainer > .grid > div:first-child {
-    border-right-width: 0;
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-  }
-  #mainDashboardContainer > .grid > div:last-child {
-    border-top-left-radius: 0;
-    border-bottom-left-radius: 0;
-  }
-  /* 머리줄도 이음매 쪽 모서리는 각지게 */
-  #mainDashboardContainer > .grid > div:first-child .dashboard-head-row,
-  #mainDashboardContainer > .grid > div:first-child .dashboard-tab-strip {
-    border-top-right-radius: 0;
-  }
-  #mainDashboardContainer #doneCard .dashboard-section-header {
-    border-top-left-radius: 0;
-  }
+/* 머리줄: 루틴 바와 같은 높이, 같은 연회색 */
+#mainDashboardContainer .dashboard-head-row,
+#doneCard .dashboard-section-header {
+  height: var(--u-h-head) !important;
+  min-height: var(--u-h-head) !important;
+  background: var(--u-sub) !important;
+  border-bottom: 1px solid var(--u-line) !important;
+  border-radius: 0 !important;
+  align-items: center !important;
 }
+#mainDashboardContainer .dashboard-tab-strip { border-radius: 0 !important; align-self: stretch; display: flex; align-items: center; }
+#doneCard .dashboard-list-body { padding-top: 0 !important; }
+#doneCard .dashboard-section-header { margin: 0 calc(var(--dashboard-side-pad) * -1) 6px !important; padding: 0 8px 0 14px !important; }
+
+/* 탭: 선택된 탭만 흰 칩, 나머지는 글자만 */
+#mainDashboardContainer .dashboard-tab.chrome-tab {
+  height: var(--u-h-ctl) !important;
+  margin: 0 2px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  border-radius: var(--u-r-ctl) !important;
+  box-shadow: none !important;
+  color: var(--u-ink-2) !important;
+  font-weight: 600 !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab:hover { background: var(--u-hover) !important; }
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active {
+  background: var(--u-panel) !important;
+  border-color: var(--u-line) !important;
+  color: var(--u-ink) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05) !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab::before,
+#mainDashboardContainer .dashboard-tab.chrome-tab::after { display: none !important; }
+
+/* 숫자 배지: 모양 하나 (알약), 색은 의미로만 */
+#mainDashboardContainer .dashboard-tab [class*=count],
+#doneCount {
+  height: 18px !important;
+  min-width: 18px;
+  padding: 0 6px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  background: #eef2f6 !important;
+  color: var(--u-ink-2) !important;
+}
+#mainDashboardContainer .dashboard-tab.chrome-tab-active [class*=count] { background: #dbeafe !important; color: #1d4ed8 !important; }
+#doneCount { background: #dcfce7 !important; color: #15803d !important; }
+.dashboard-section-title { font-size: 12px !important; font-weight: 600 !important; color: var(--u-ink) !important; }
+
+/* 아이콘 단추·구분선: 어디서나 같은 크기 */
+#todayRoutineSummaryBar .tb-btn,
+#mainDashboardContainer .dashboard-head-row .tb-btn,
+#mainDashboardContainer .dashboard-icon-btn,
+#doneCard .dashboard-section-header .tb-btn {
+  width: var(--u-h-ctl) !important;
+  height: var(--u-h-ctl) !important;
+  min-width: var(--u-h-ctl) !important;
+  padding: 0 !important;
+  justify-content: center !important;
+  border-radius: var(--u-r-ctl) !important;
+  color: var(--u-ink-3) !important;
+  background: transparent !important;
+  border: 0 !important;
+}
+#todayRoutineSummaryBar .tb-btn:hover,
+#mainDashboardContainer .dashboard-head-row .tb-btn:hover,
+#mainDashboardContainer .dashboard-icon-btn:hover,
+#doneCard .dashboard-section-header .tb-btn:hover { background: var(--u-hover) !important; color: var(--u-ink) !important; }
+#todayRoutineSummaryBar .tb-sep,
+#mainDashboardContainer .dashboard-action-divider { width: 1px !important; height: 16px !important; background: var(--u-line) !important; margin: 0 4px !important; }
+
+/* 루틴 바 안쪽: 요일·루틴 칩도 같은 높이·같은 테두리 */
+#todayRoutineSummaryBar .uppercase { color: var(--u-ink-3) !important; font-size: 11px !important; font-weight: 600 !important; letter-spacing: .06em; }
+#summaryTodayLabel {
+  height: var(--u-h-chip);
+  padding: 0 4px !important;
+  background: var(--u-sub) !important;
+  border: 1px solid var(--u-line) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+}
+#summaryTodayLabel .bg-blue-500 { background: var(--u-accent) !important; box-shadow: none !important; }
+#todayRoutineSummaryBar .rt-chip {
+  height: var(--u-h-chip);
+  padding: 0 10px !important;
+  background: var(--u-sub) !important;
+  border: 1px solid var(--u-line) !important;
+  border-radius: 999px !important;
+  box-shadow: none !important;
+  color: var(--u-ink) !important;
+  font-weight: 500 !important;
+}
+
+/* 리스트 묶음: 같은 테두리·모서리 */
+#mainDashboardContainer .dash-list { border-color: var(--u-line) !important; border-radius: var(--u-r-ctl) !important; }
+#mainDashboardContainer .dash-cat-head { color: var(--u-ink-2) !important; font-weight: 600 !important; }
+#mainDashboardContainer .dash-lcode { border-radius: 6px !important; background: var(--u-hover) !important; }
