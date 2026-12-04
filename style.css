@@ -5757,11 +5757,21 @@ body { background: var(--f-page) !important; }
 }
 /* 보드 왼쪽 끝에 붙은 첫 탭은 왼쪽이 곧은 선 그대로 */
 #mainDashboardContainer .dashboard-tabbar > div:first-child > .dashboard-tab.chrome-tab-active::before { display: none !important; }
-/* 우측 아이콘 줄을 탭 글자와 같은 높이에: 탭처럼 띠 바닥 기준 28px 줄의 가운데 */
+/* 띠 정렬: 탭 · 작업 완료 · 우측 아이콘 모두 띠(36px) 세로 중앙(18px)에
+   - 탭은 띠 위 4px만 남기고 32px로 키움, 아래 4px 여백은 종이로 이어지는 몸통
+   - 그래서 탭 글자 중심 = 위 4 + (32-4)/2 = 18 = 띠 중앙 */
+#mainDashboardContainer .dashboard-tab.chrome-tab,
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active,
+#doneCard .dashboard-section-title {
+  height: 32px !important; min-height: 32px !important; padding: 0 10px 4px !important;
+}
+#mainDashboardContainer .dashboard-tab-add-wrap { margin-bottom: 6px !important; }
+#mainDashboardContainer .dashboard-tab-divider { margin-bottom: 11px !important; }
 #mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
 #doneCard .dashboard-complete-actions {
-  align-self: flex-end !important; height: 28px !important; margin: 0 !important;
+  align-self: center !important; height: 28px !important; margin: 0 !important;
   display: flex !important; align-items: center !important;
 }
 #mainDashboardContainer .dashboard-action-groups > * { align-self: center !important; }
-#mainDashboardContainer .dashboard-secondary-actions { height: 28px !important; align-items: center !important; } #mainDashboardContainer .list-search-wrap { height: 28px !important; display: flex !important; align-items: center !important; }
+#mainDashboardContainer .dashboard-secondary-actions { height: 28px !important; align-items: center !important; }
+#mainDashboardContainer .list-search-wrap { height: 28px !important; display: flex !important; align-items: center !important; }
