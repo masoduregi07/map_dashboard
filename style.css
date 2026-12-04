@@ -5395,3 +5395,27 @@ html[data-sheet-resize="se"] * { cursor: nwse-resize !important; }
   background: #fff;
   border-radius: 10px;
 }
+
+/* 진행 중 ↔ 작업 완료: 넓은 화면에서는 카드 한 장으로 합치고 가운데 1px 선으로만 구분 */
+@media (min-width: 1024px) {
+  #mainDashboardContainer > .grid {
+    gap: 0;
+  }
+  #mainDashboardContainer > .grid > div:first-child {
+    border-right-width: 0;
+    border-top-right-radius: 0;
+    border-bottom-right-radius: 0;
+  }
+  #mainDashboardContainer > .grid > div:last-child {
+    border-top-left-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  /* 머리줄도 이음매 쪽 모서리는 각지게 */
+  #mainDashboardContainer > .grid > div:first-child .dashboard-head-row,
+  #mainDashboardContainer > .grid > div:first-child .dashboard-tab-strip {
+    border-top-right-radius: 0;
+  }
+  #mainDashboardContainer #doneCard .dashboard-section-header {
+    border-top-left-radius: 0;
+  }
+}
