@@ -5757,3 +5757,11 @@ body { background: var(--f-page) !important; }
 }
 /* 보드 왼쪽 끝에 붙은 첫 탭은 왼쪽이 곧은 선 그대로 */
 #mainDashboardContainer .dashboard-tabbar > div:first-child > .dashboard-tab.chrome-tab-active::before { display: none !important; }
+/* 우측 아이콘 줄을 탭 글자와 같은 높이에: 탭처럼 띠 바닥 기준 28px 줄의 가운데 */
+#mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
+#doneCard .dashboard-complete-actions {
+  align-self: flex-end !important; height: 28px !important; margin: 0 !important;
+  display: flex !important; align-items: center !important;
+}
+#mainDashboardContainer .dashboard-action-groups > * { align-self: center !important; }
+#mainDashboardContainer .dashboard-secondary-actions { height: 28px !important; align-items: center !important; } #mainDashboardContainer .list-search-wrap { height: 28px !important; display: flex !important; align-items: center !important; }
