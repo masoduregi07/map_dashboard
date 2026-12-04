@@ -5376,3 +5376,8 @@ textarea.field-need,
 }
 .sheet-ask-actions .sheet-ask-ok { color: #fff; background: #0f172a; }
 .sheet-ask-actions .sheet-ask-ok:hover { background: #4f46e5; }
+
+/* 루틴 바: 카드 없이 대시보드 머리줄처럼 붙임 (아래 대시보드와 간격 4px) */
+#todayRoutineSummaryBar {
+  padding: 2px 4px;
+}

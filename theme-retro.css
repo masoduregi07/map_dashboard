@@ -576,3 +576,8 @@ html.theme-retro .dash-name-text {
   position: relative;
   top: 1px;
 }
+
+/* 레트로: 루틴 바는 픽셀 창 모양 유지, 계단 그림자가 닿지 않게 아래 간격 유지 */
+html.theme-retro #todayRoutineSummaryBar ~ * {
+  margin-top: 16px !important;
+}
