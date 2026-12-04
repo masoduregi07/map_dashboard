@@ -1695,27 +1695,69 @@
       if (nextOpen && input) {
         requestAnimationFrame(() => input.focus());
       } else if (!nextOpen && input) {
+        // 닫으면 검색어와 표시를 지움
+        input.value = '';
         input.blur();
+        searchJump();
       }
     }
 
+    // 검색창은 바깥을 눌러도 닫히지 않음. Esc는 검색창 안에서 누를 때만 닫음
     document.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape') return;
-      const wrap = document.getElementById('listSearchWrap');
-      if (wrap && wrap.dataset.open === 'true') toggleListSearch(false);
+      if (e.key !== 'Escape' || !e.target || e.target.id !== 'searchInput') return;
+      toggleListSearch(false);
     });
 
-    document.addEventListener('mousedown', (e) => {
-      const wrap = document.getElementById('listSearchWrap');
-      if (!wrap || wrap.dataset.open !== 'true') return;
-      if (!wrap.contains(e.target)) toggleListSearch(false);
-    });
+    /* ===== 검색: 목록은 그대로 두고, 맞는 항목으로 바로 이동 ===== */
+    let searchHitId = null;    // 지금 표시 중인 검색 결과 항목
+    let searchHitIndex = 0;    // Enter로 다음 결과로 넘어갈 때의 순번
+    function searchQuery() {
+      const input = document.getElementById('searchInput');
+      return input ? input.value.trim().toLowerCase() : '';
+    }
+    function searchMatches(q) {
+      if (!q) return [];
+      const hit = new Set(getTasks()
+        .filter(i => String(i.houseNm || '').toLowerCase().includes(q) || String(i.lCode || '').toLowerCase().includes(q))
+        .map(i => String(i.id)));
+      // 화면에 보이는 순서(진행 중 → 완료, 위 → 아래)대로
+      return [...document.querySelectorAll('#todoContainer .dash-row[data-id], #doneContainer .dash-row[data-id]')]
+        .map(el => el.dataset.id).filter(id => hit.has(id));
+    }
+    function searchMarkHit() {
+      document.querySelectorAll('.dash-row.is-search-hit').forEach(el => el.classList.remove('is-search-hit'));
+      if (!searchHitId) return null;
+      const row = document.querySelector(`#todoContainer .dash-row[data-id="${searchHitId}"], #doneContainer .dash-row[data-id="${searchHitId}"]`);
+      if (row) row.classList.add('is-search-hit');
+      return row;
+    }
+    // 입력할 때마다 첫 결과로, Enter는 다음 결과로 (step = 1)
+    function searchJump(step = 0) {
+      const q = searchQuery();
+      const ids = searchMatches(q);
+      if (!ids.length) { searchHitId = null; searchHitIndex = 0; searchMarkHit(); return; }   // 결과 없음: 목록 그대로
+      searchHitIndex = step ? (searchHitIndex + step) % ids.length : 0;
+      searchHitId = ids[searchHitIndex];
+      let row = searchMarkHit();
+      // 접힌 작은 그룹 안에 있으면 펼친 뒤 이동
+      const sg = row && row.closest('.dash-sg.is-folded');
+      if (sg) {
+        const folds = sgFolds(), k = sgKey(sg.dataset.cat, sg.dataset.sg);
+        folds.delete(k); sgSaveFolds(folds);
+        renderList(); sgAnimateOpen(sg.dataset.cat, sg.dataset.sg);
+        row = searchMarkHit();
+      }
+      if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
+    function searchKeydown(e) {
+      if (e.key !== 'Enter' || e.isComposing) return;
+      e.preventDefault();
+      searchJump(e.shiftKey ? searchMatches(searchQuery()).length - 1 : 1);
+    }
 
     function renderList() {
       const data = getTasks();
-      const searchInput = document.getElementById('searchInput');
-      const query = searchInput ? searchInput.value.toLowerCase() : '';
-      
+
       const todoContainer = document.getElementById('todoContainer');
       const doneContainer = document.getElementById('doneContainer');
 
@@ -1724,12 +1766,8 @@
       todoContainer.innerHTML = '';
       doneContainer.innerHTML = '';
 
-      const filtered = data.filter(item => {
-        return item.houseNm.toLowerCase().includes(query) || item.lCode.includes(query);
-      });
-
-      const todoItems = filtered.filter(i => !i.isDone);
-      const doneItems = filtered.filter(i => i.isDone);
+      const todoItems = data.filter(i => !i.isDone);
+      const doneItems = data.filter(i => i.isDone);
 
       updateFacilitySortControl();
       const facilityDateSortEnabled = isFacilityDateSortEnabled();
@@ -1741,8 +1779,9 @@
 
       renderGroupedSection(sortedTodoItems, todoContainer, false);
       renderGroupedSection(sortedDoneItems, doneContainer, true);
-      
+
       updateSelectionStyles();
+      searchMarkHit();
     }
 
     /* ===== 소그룹: 출처별 묶음 안에서 직접 만드는 그룹 (진행 중 리스트만) ===== */
@@ -1761,8 +1800,7 @@
         if (!g) return;
         if (seen.has(g)) return; seen.add(g);
         const idx = items.map((x, j) => sgName(x) === g ? j : -1).filter(j => j >= 0);
-        const searching = !!(document.getElementById('searchInput') && document.getElementById('searchInput').value.trim());
-        const folded = !searching && folds.has(sgKey(category, g));   // 검색 중에는 펼쳐서 보여줌
+        const folded = folds.has(sgKey(category, g));
         html += `<div class="dash-sg${folded ? ' is-folded' : ''}" data-sg="${sgEsc(g)}" data-cat="${sgEsc(category)}">`
           + `<div class="dash-sg-head" role="button" aria-expanded="${!folded}" onclick="sgToggle(this)" ondragover="sgDragOver(event)" ondragleave="sgDragLeave(event)" ondrop="sgDrop(event, this)">`
           + `<svg class="dash-sg-chev" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z"/></svg>`
