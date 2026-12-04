@@ -3463,3 +3463,113 @@
     document.getElementById('appCalPrev')?.addEventListener('click',()=>appCalGoMonth(-1));
     document.getElementById('appCalNext')?.addEventListener('click',()=>appCalGoMonth(1));
 
+
+    /* ===== 시트 창: 구글 스프레드시트를 대시보드 위에 떠 있는 창으로 ===== */
+    const SHEET_KEY = 'dashboard_sheet_overlay_v1';
+    function sheetState() { try { return JSON.parse(localStorage.getItem(SHEET_KEY) || '{}'); } catch (e) { return {}; } }
+    function sheetSave(patch) { const s = Object.assign(sheetState(), patch); storeSet(SHEET_KEY, JSON.stringify(s)); return s; }
+    // 공유 주소 → 창 안에 넣을 주소 (메뉴를 줄인 편집 화면, 탭(gid) 유지)
+    function sheetEmbedUrl(url) {
+      const m = String(url || '').match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+      if (!m) return null;
+      const gid = (String(url).match(/[#&?]gid=(\d+)/) || [])[1];
+      return `https://docs.google.com/spreadsheets/d/${m[1]}/edit?rm=minimal${gid ? '#gid=' + gid : ''}`;
+    }
+    function sheetToggle() {
+      const el = document.getElementById('sheetWin');
+      if (el) { sheetClose(); return; }
+      sheetBuild();
+    }
+    function sheetClose() {
+      const el = document.getElementById('sheetWin'); if (!el) return;
+      const r = el.getBoundingClientRect();
+      sheetSave({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: el.classList.contains('is-min') ? (sheetState().h || 520) : Math.round(r.height) });
+      el.remove();
+      document.getElementById('sheetOpenBtn')?.classList.remove('is-on');
+    }
+    function sheetBuild() {
+      const s = sheetState();
+      const w = Math.min(s.w || 760, innerWidth - 32), h = Math.min(s.h || 520, innerHeight - 32);
+      const x = Math.min(Math.max(0, s.x != null ? s.x : innerWidth - w - 24), innerWidth - 120);
+      const y = Math.min(Math.max(0, s.y != null ? s.y : 72), innerHeight - 48);
+      const win = document.createElement('div');
+      win.id = 'sheetWin'; win.className = 'sheet-win';
+      win.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+      win.style.setProperty('--sheet-alpha', s.alpha != null ? s.alpha : 1);
+      const ico = p => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg>`;
+      win.innerHTML = `
+        <div class="sheet-head">
+          <span class="sheet-title">${ico('M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z')}<span class="sheet-name">${sgEsc(s.name || '스프레드시트')}</span></span>
+          <label class="sheet-alpha" title="투명도"><input type="range" min="0.35" max="1" step="0.05" value="${s.alpha != null ? s.alpha : 1}" aria-label="투명도"></label>
+          <button type="button" class="sheet-btn" data-act="url" title="시트 주소 바꾸기" aria-label="시트 주소 바꾸기">${ico('M232.49,55.51l-32-32a12,12,0,0,0-17,0l-96,96A12,12,0,0,0,84,128v32a12,12,0,0,0,12,12h32a12,12,0,0,0,8.49-3.51l96-96A12,12,0,0,0,232.49,55.51ZM192,49l15,15L196,75,181,60Zm-69,99H108V133l56-56,15,15Z')}</button>
+          <button type="button" class="sheet-btn" data-act="tab" title="새 탭에서 열기" aria-label="새 탭에서 열기">${ico('M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z')}</button>
+          <button type="button" class="sheet-btn" data-act="min" title="접기" aria-label="접기">${ico('M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z')}</button>
+          <button type="button" class="sheet-btn" data-act="close" title="닫기" aria-label="닫기">${ico('M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z')}</button>
+        </div>
+        <div class="sheet-body"></div>`;
+      document.body.appendChild(win);
+      document.getElementById('sheetOpenBtn')?.classList.add('is-on');
+      sheetRenderBody(win, !s.url);
+      win.querySelector('.sheet-alpha input').oninput = e => { win.style.setProperty('--sheet-alpha', e.target.value); sheetSave({ alpha: +e.target.value }); };
+      win.querySelector('.sheet-head').addEventListener('click', e => {
+        const b = e.target.closest('[data-act]'); if (!b) return;
+        const act = b.dataset.act, st = sheetState();
+        if (act === 'close') sheetClose();
+        else if (act === 'min') win.classList.toggle('is-min');
+        else if (act === 'url') sheetRenderBody(win, true);
+        else if (act === 'tab') { if (st.url) window.open(st.url, '_blank', 'noopener'); else showToast('연결된 시트 없음.'); }
+      });
+      sheetBindDrag(win);
+    }
+    // 본문: 주소 입력 화면 또는 시트
+    function sheetRenderBody(win, asking) {
+      const body = win.querySelector('.sheet-body'), s = sheetState();
+      if (!asking && s.url) {
+        body.innerHTML = `<iframe class="sheet-frame" src="${sgEsc(sheetEmbedUrl(s.url))}" title="스프레드시트" allow="clipboard-read; clipboard-write"></iframe>`;
+        return;
+      }
+      body.innerHTML = `
+        <form class="sheet-ask">
+          <div class="sheet-ask-title">스프레드시트 연결</div>
+          <p class="sheet-ask-desc">구글 시트 주소를 붙여넣기. 이 브라우저에서 구글에 로그인되어 있으면 창 안에서 바로 편집 가능.</p>
+          <input class="sheet-ask-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/…" value="${sgEsc(s.url || '')}" required>
+          <input class="sheet-ask-name" type="text" placeholder="창 이름 (선택)" value="${sgEsc(s.name || '')}">
+          <div class="sheet-ask-actions">
+            ${s.url ? '<button type="button" class="sheet-ask-cancel">취소</button>' : ''}
+            <button type="submit" class="sheet-ask-ok">연결</button>
+          </div>
+        </form>`;
+      const form = body.querySelector('form');
+      form.onsubmit = e => {
+        e.preventDefault();
+        const url = form.querySelector('.sheet-ask-url').value.trim();
+        if (!sheetEmbedUrl(url)) { showToast('구글 시트 주소가 아님.'); return; }
+        const name = form.querySelector('.sheet-ask-name').value.trim();
+        sheetSave({ url, name });
+        win.querySelector('.sheet-name').textContent = name || '스프레드시트';
+        sheetRenderBody(win, false);
+      };
+      const cancel = body.querySelector('.sheet-ask-cancel'); if (cancel) cancel.onclick = () => sheetRenderBody(win, false);
+      requestAnimationFrame(() => form.querySelector('.sheet-ask-url').focus());
+    }
+    // 머리줄 끌어 이동 (끄는 동안 시트가 마우스를 먹지 않게 막음)
+    function sheetBindDrag(win) {
+      const head = win.querySelector('.sheet-head');
+      head.addEventListener('mousedown', e => {
+        if (e.button !== 0 || e.target.closest('button, input, label')) return;
+        e.preventDefault();
+        const r = win.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+        win.classList.add('is-dragging');
+        const mv = ev => {
+          win.style.left = Math.min(Math.max(0, r.left + ev.clientX - sx), innerWidth - 120) + 'px';
+          win.style.top = Math.min(Math.max(0, r.top + ev.clientY - sy), innerHeight - 40) + 'px';
+        };
+        const up = () => { win.classList.remove('is-dragging'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); const q = win.getBoundingClientRect(); sheetSave({ x: Math.round(q.left), y: Math.round(q.top) }); };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+      });
+      // 크기 바꾸면 기억
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        if (win.classList.contains('is-min') || !win.isConnected) return;
+        sheetSave({ w: Math.round(win.offsetWidth), h: Math.round(win.offsetHeight) });
+      }).observe(win);
+    }
