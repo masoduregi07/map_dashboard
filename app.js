@@ -61,21 +61,6 @@
       });
     }
 
-    // 테마: 기본 ↔ 레트로 도트 (더보기 메뉴). 선택은 이 브라우저에 저장
-    const THEME_KEY = 'custom_dashboard_theme';
-    function syncThemeMenu() {
-      const on = document.documentElement.classList.contains('theme-retro');
-      const btn = document.getElementById('themeRetroBtn');
-      if (btn) btn.setAttribute('aria-checked', on ? 'true' : 'false');
-    }
-    function toggleRetroTheme() {
-      const on = document.documentElement.classList.toggle('theme-retro');
-      storeSet(THEME_KEY, on ? 'retro' : 'default');
-      syncThemeMenu();
-      showToast(on ? '레트로 테마 켬.' : '기본 테마로 돌아감.');
-    }
-    document.addEventListener('DOMContentLoaded', syncThemeMenu);
-
     /* ===== 입력 필요 표시: 칸을 분홍색으로 + 칸 아래 미니 창 (값을 넣을 때까지 유지) =====
        fieldHint(입력칸, 메시지, 확인함수?)  확인함수가 true를 돌려줄 때 사라짐 (기본: 값이 비어 있지 않으면) */
     function fieldHint(el, msg, isOk) {
@@ -2785,7 +2770,7 @@
     /* ===== 데이터 백업 · 복원 ===== */
     const BACKUP_APP_ID = 'custom_dashboard_cheongyak';
     const BACKUP_LAST_KEY = 'dashboard_last_backup_at';
-    const BACKUP_KEYS = ['custom_dashboard_theme','cheongyak_calendar_deleted_v1','dashboard_group_folds_v1','dashboard_dock_v1','custom_dashboard_tabs_v3','custom_dashboard_routines','custom_dashboard_memo','custom_dashboard_memo_pinned','custom_dashboard_memo_folds','dashboard_clipboard_v1','dashboard_clip_bridge_on','dashboard_coord_hist','cheongyak_checked_2026_09_v5_global','cheongyak_moved_2026_09_v1','applicationCalendarExpandedDays','cheongyak_calendar_months_v1','cheongyak_calendar_kb_v1','cheongyak_calendar_r114_v1','cheongyak_calendar_src_filter','cheongyak_calendar_last_import_src'];
+    const BACKUP_KEYS = ['cheongyak_calendar_deleted_v1','dashboard_group_folds_v1','dashboard_dock_v1','custom_dashboard_tabs_v3','custom_dashboard_routines','custom_dashboard_memo','custom_dashboard_memo_pinned','custom_dashboard_memo_folds','dashboard_clipboard_v1','dashboard_clip_bridge_on','dashboard_coord_hist','cheongyak_checked_2026_09_v5_global','cheongyak_moved_2026_09_v1','applicationCalendarExpandedDays','cheongyak_calendar_months_v1','cheongyak_calendar_kb_v1','cheongyak_calendar_r114_v1','cheongyak_calendar_src_filter','cheongyak_calendar_last_import_src'];
     function backupParse(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
     function backupSummaryData(){
       const tabsRaw=backupParse('custom_dashboard_tabs_v3');const tabs=Array.isArray(tabsRaw)?tabsRaw:((tabsRaw&&tabsRaw.tabs)||[]);
