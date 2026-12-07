@@ -5776,30 +5776,36 @@ body { background: var(--f-page) !important; }
 #mainDashboardContainer .dashboard-secondary-actions { height: 28px !important; align-items: center !important; }
 #mainDashboardContainer .list-search-wrap { height: 28px !important; display: flex !important; align-items: center !important; }
 
-/* ===== 탭 띠 높이 36 → 30 (글자 위아래 여백 30% 축소) =====
-   - 탭 27 = 윗선 1 + 내용 22 + 종이로 이어지는 몸통 4 → 내용 중심 = 띠 중앙(15)
+/* ===== 탭 띠 높이 30 =====
+   - 탭 28 (띠 위 2px만 남김), 색 선 2px → 탭 안쪽 = 4~29
+   - 글자·배지(16)·아이콘 중심 = 16 → 배지 위 4 · 아래 5 로 탭 안에서 가운데
    - × 는 없앰: 이름 변경·삭제는 탭 우클릭(터치는 길게 누르기) 메뉴 */
 #mainDashboardContainer .dashboard-head-row,
 #doneCard .dashboard-section-header { height: 30px !important; min-height: 30px !important; }
+#mainDashboardContainer .dashboard-tab-strip { min-height: 30px !important; padding-top: 2px !important; }
 #mainDashboardContainer .dashboard-tab.chrome-tab,
 #mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active,
-#doneCard .dashboard-section-title { height: 27px !important; min-height: 27px !important; }
-#mainDashboardContainer .dashboard-tab-add-wrap { margin-bottom: 3px !important; }
-#mainDashboardContainer .dashboard-tab-divider { margin-bottom: 8px !important; }
+#doneCard .dashboard-section-title { height: 28px !important; min-height: 28px !important; padding: 0 10px 1px !important; }
+/* 색 선: 회색 테두리 + 2px 대신 테두리 자체를 색으로 (총 2px) */
+#mainDashboardContainer .dashboard-tab.chrome-tab.chrome-tab-active { border-top-color: var(--t) !important; box-shadow: inset 0 1px 0 var(--t) !important; }
+#doneCard .dashboard-section-title { border-top-color: #9fd6b2 !important; box-shadow: inset 0 1px 0 #9fd6b2 !important; }
+#mainDashboardContainer .dashboard-tab-add-wrap { margin-bottom: 2px !important; }
+#mainDashboardContainer .dashboard-tab-divider { margin-bottom: 7px !important; }
+#mainDashboardContainer .dashboard-tab-add-divider { align-self: flex-end !important; margin-bottom: 5px !important; }
 #mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
 #doneCard .dashboard-complete-actions,
 #mainDashboardContainer .dashboard-secondary-actions,
 #mainDashboardContainer .list-search-wrap { height: 24px !important; }
+#mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
+#doneCard .dashboard-complete-actions { position: relative; top: 1px; }
 #mainDashboardContainer .dashboard-head-row .tb-btn,
 #mainDashboardContainer .dashboard-head-row .dashboard-icon-btn,
 #doneCard .dashboard-section-header .tb-btn { height: 24px !important; min-height: 24px !important; }
 #dashboardTabBar [data-tab-id] { -webkit-touch-callout: none; }
-#mainDashboardContainer .dashboard-tab-strip { min-height: 30px !important; }
-/* 글자 · 배지 · 숫자를 띠 중앙 한 줄에 (양쪽 배지 규격 통일, 예전 0.5px 보정 해제) */
+/* 글자 · 배지 · 숫자를 한 줄에 (양쪽 배지 규격 통일, 예전 0.5px 보정 해제) */
 #doneCard .dashboard-section-title > span:not([id]) { transform: none !important; }
 #mainDashboardContainer .dashboard-tab .tab-count,
 #doneCard .dashboard-section-title #doneCount {
-  top: 0 !important; height: 18px !important; padding: 1px 5px 0 !important;
-  font-size: 11px !important; font-weight: 600 !important; line-height: 17px !important;
+  top: 0 !important; height: 16px !important; min-height: 16px !important; min-width: 16px !important; padding: 1px 5px 0 !important;
+  font-size: 11px !important; font-weight: 600 !important; line-height: 15px !important;
 }
-#mainDashboardContainer .dashboard-tab-add-divider { align-self: flex-end !important; margin-bottom: 5px !important; }
