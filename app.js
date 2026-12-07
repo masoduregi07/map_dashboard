@@ -212,12 +212,9 @@
                    isActive ? 'chrome-tab-active' : 'chrome-tab-inactive'
                  }">
               ${TAB_ICON[tab.title] ? `<svg class="tab-category-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${TAB_ICON[tab.title]}</svg>` : ''}
-              <span class="truncate max-w-[110px]" ondblclick="event.stopPropagation(); renameTab('${tab.id}')" title="두 번 눌러 이름 변경">${tab.title}</span>
+              <span class="truncate max-w-[110px]" ondblclick="event.stopPropagation(); renameTab('${tab.id}')" title="두 번 눌러 이름 변경 · 우클릭으로 메뉴">${tab.title}</span>
               <span class="tab-end">
                 <span class="tab-count" data-count-for="${tab.id}" title="진행 중">${(tab.tasks || []).filter(t => !t.isDone).length}</span>
-              ${tabsData.length > 2 ? `
-                <button onclick="event.stopPropagation(); deleteTab('${tab.id}')" class="text-slate-400 hover:text-red-500 text-xs font-bold rounded p-0.5 opacity-70 hover:opacity-100" title="삭제" aria-label="탭 삭제"><svg class="ph-ico ph-x ph-sm" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
-              ` : ''}
               </span>
             </div>
             ${(!isActive && !isNextActive && idx < tabsData.length - 1) ? `
@@ -2969,6 +2966,13 @@
           + SEP + btn('rename', IC.rename, '이름 바꾸기') + btn('unwrap', IC.ungroup, '그룹 풀기');
         place();
       };
+      // 탭 메뉴: 이름 바꾸기 · 삭제 (탭이 2개 이하면 삭제 없음)
+      const showTab = () => {
+        menu.innerHTML = btn('tabrename', IC.rename, '이름 바꾸기')
+          + (tabsData.length > 2 ? SEP + btn('tabdel', IC.trash, '삭제', '', ' class="is-danger"') : '');
+        place();
+      };
+      const openTab = (el, x, y) => { ensure(); ctx = { type: 'tab', id: el.dataset.tabId }; pos = { x, y }; showTab(); };
       const showInput = mode => {
         const cats = mode === 'rename' ? [ctx.cat] : [...new Set(selItems().filter(i => !i.isDone).map(i => i.category))];
         const existing = mode === 'rename' ? [] : sgNamesIn(cats);
@@ -2990,6 +2994,8 @@
           if (c && c.type === 'sg' && (act === 'sheet' || act === 'names')) sgSelectAll(c.cat, c.g);
           if (act === 'sheet') copySelectedSheetData();
           else if (act === 'names') copySelectedNames();
+          else if (act === 'tabrename' && c) renameTab(c.id);
+          else if (act === 'tabdel' && c) deleteTab(c.id);
           else if (act === 'ungroup') sgUngroupSelected();
           else if (act === 'delete') deleteSelectedItems();
           else if (act === 'pick') sgAssign(b.dataset.g);
@@ -3009,6 +3015,8 @@
       };
       document.addEventListener('contextmenu', e => {
         if (e.target.closest('input, textarea, [contenteditable="true"]')) { if (!(menu && menu.contains(e.target))) close(); return; }
+        const tabEl = e.target.closest('#dashboardTabBar [data-tab-id]');
+        if (tabEl) { e.preventDefault(); openTab(tabEl, e.clientX, e.clientY); return; }
         const head = e.target.closest('.dash-sg-head');
         if (head) {
           e.preventDefault(); ensure();
@@ -3022,6 +3030,21 @@
         ctx = { type: 'rows' }; pos = { x: e.clientX, y: e.clientY }; showRows();
       });
       document.addEventListener('mousedown', e => { if (menu && !menu.hidden && !menu.contains(e.target)) close(); }, true);
+      // 터치: 탭을 길게 누르면 같은 메뉴 (손을 뗄 때 탭 전환·끌기가 같이 일어나지 않게 막음)
+      const tabBar = document.getElementById('dashboardTabBar');
+      let lpTimer = null, lpFired = false, lpX = 0, lpY = 0;
+      const lpStop = () => { clearTimeout(lpTimer); lpTimer = null; };
+      tabBar.addEventListener('touchstart', e => {
+        lpStop(); lpFired = false;
+        const el = e.target.closest('[data-tab-id]');
+        if (!el || e.touches.length !== 1) return;
+        lpX = e.touches[0].clientX; lpY = e.touches[0].clientY;
+        lpTimer = setTimeout(() => { lpTimer = null; lpFired = true; openTab(el, lpX, lpY); }, 450);
+      }, { passive: true });
+      tabBar.addEventListener('touchmove', e => { const t = e.touches[0]; if (Math.hypot(t.clientX - lpX, t.clientY - lpY) > 8) lpStop(); }, { passive: true });
+      tabBar.addEventListener('touchend', e => { lpStop(); if (lpFired) { e.preventDefault(); lpFired = false; } });
+      tabBar.addEventListener('touchcancel', () => { lpStop(); lpFired = false; });
+      tabBar.addEventListener('dragstart', e => { lpStop(); if (lpFired) { e.preventDefault(); e.stopPropagation(); } }, true);
       document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
       window.addEventListener('scroll', e => { if (menu && !menu.hidden && !menu.contains(e.target)) close(); }, true);
       window.addEventListener('resize', close); window.addEventListener('blur', () => { if (!(menu && menu.contains(document.activeElement))) close(); });
