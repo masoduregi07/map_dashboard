@@ -3479,12 +3479,12 @@
     const SHEET_KEY = 'dashboard_sheet_overlay_v1';
     function sheetState() { try { return JSON.parse(localStorage.getItem(SHEET_KEY) || '{}'); } catch (e) { return {}; } }
     function sheetSave(patch) { const s = Object.assign(sheetState(), patch); storeSet(SHEET_KEY, JSON.stringify(s)); return s; }
-    // 공유 주소 → 창 안에 넣을 주소 (메뉴를 줄인 편집 화면, 탭(gid) 유지)
+    // 공유 주소 → 창 안에 넣을 주소 (메뉴·툴바가 있는 전체 편집 화면, 탭(gid) 유지. rm=minimal 을 붙이면 툴바가 사라짐)
     function sheetEmbedUrl(url) {
       const m = String(url || '').match(/docs\.google\.com\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
       if (!m) return null;
       const gid = (String(url).match(/[#&?]gid=(\d+)/) || [])[1];
-      return `https://docs.google.com/spreadsheets/d/${m[1]}/edit?rm=minimal${gid ? '#gid=' + gid : ''}`;
+      return `https://docs.google.com/spreadsheets/d/${m[1]}/edit${gid ? '?gid=' + gid + '#gid=' + gid : ''}`;
     }
     function sheetToggle() {
       const el = document.getElementById('sheetWin');
