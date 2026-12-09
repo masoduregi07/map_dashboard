@@ -3627,3 +3627,19 @@
       if (!el.classList.contains('is-min')) patch.h = Math.round(r.height);
       sheetSave(patch);
     });
+
+    // ===== 화면 폭 맞춤: 대시보드(루틴 바 + 보드) 전체를 브라우저 폭에 비례해 키우고 줄임 =====
+    // 기준 설계 폭 1280px. 넓은 화면은 최대 1.6배까지 키우고, 좁은 화면(1024px 이상)은 0.8배까지 줄임.
+    // 1024px 미만(태블릿·모바일)은 원래 크기로 두고 기존 반응형 배치를 따름.
+    // 시트 창·메모장처럼 화면 위에 뜨는 창은 크기를 바꾸지 않음.
+    const UI_BASE_W = 1280, UI_MIN = 0.8, UI_MAX = 1.6;
+    function fitUiScale() {
+      const box = document.getElementById('mainDashboardContainer'); if (!box) return;
+      const cs = getComputedStyle(document.body);
+      const avail = document.body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const z = innerWidth < 1024 ? 1 : Math.min(UI_MAX, Math.max(UI_MIN, avail / UI_BASE_W));
+      box.style.zoom = Math.abs(z - 1) < 0.005 ? '' : z.toFixed(3);
+    }
+    fitUiScale();
+    addEventListener('resize', fitUiScale);
+    if (window.ResizeObserver) new ResizeObserver(fitUiScale).observe(document.body);

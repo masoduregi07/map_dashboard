@@ -5809,3 +5809,5 @@ body { background: var(--f-page) !important; }
   top: 0 !important; height: 14px !important; min-height: 14px !important; min-width: 14px !important; padding: 0 4px 1px !important;
   font-size: 10px !important; font-weight: 600 !important; line-height: 13px !important;
 }
+/* 화면 폭 맞춤 크기(zoom)가 0.3초 동안 늘었다 줄었다 하지 않게: 대시보드 묶음의 전환 효과 끔 */
+#mainDashboardContainer { transition: none !important; }
