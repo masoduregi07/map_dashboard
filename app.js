@@ -3629,10 +3629,11 @@
     });
 
     // ===== 화면 폭 맞춤: 대시보드(루틴 바 + 보드) 전체를 브라우저 폭에 비례해 키우고 줄임 =====
-    // 기준 설계 폭 1280px. 넓은 화면은 최대 1.6배까지 키우고, 좁은 화면(1024px 이상)은 0.8배까지 줄임.
+    // 기준 설계 폭 1280px. 화면이 그보다 좁으면(1024px 이상) 화면 폭에 딱 맞게 0.8배까지 줄임.
+    // 1328px(1280 + 좌우 여백) 이상의 넓은 화면에서는 더 커지지 않고 설계 크기 그대로 가운데에 둠.
     // 1024px 미만(태블릿·모바일)은 원래 크기로 두고 기존 반응형 배치를 따름.
     // 시트 창·메모장처럼 화면 위에 뜨는 창은 크기를 바꾸지 않음.
-    const UI_BASE_W = 1280, UI_MIN = 0.8, UI_MAX = 1.6;
+    const UI_BASE_W = 1280, UI_MIN = 0.8, UI_MAX = 1;
     function fitUiScale() {
       const box = document.getElementById('mainDashboardContainer'); if (!box) return;
       const cs = getComputedStyle(document.body);
