@@ -945,6 +945,7 @@
       document.getElementById('singleCoordinate').value = '';
       document.getElementById('singleUrl').value = '';
       document.getElementById('singleNoMapCheck').checked = false;
+      { const wc = document.getElementById('singleWaitCheck'); if (wc) wc.checked = false; }
       
       const currentTab = getCurrentTab();
       if (currentTab && (currentTab.type === 'park' || currentTab.title.includes('공원'))) {
@@ -1237,6 +1238,7 @@
       const address = document.getElementById('singleAddress').value.trim();
       let customUrl = document.getElementById('singleUrl').value.trim();
       const hasNoMap = document.getElementById('singleNoMapCheck').checked;
+      const isWaiting = !!document.getElementById('singleWaitCheck')?.checked;
 
       const missing = [];
       if (!lCodeRaw) missing.push(['singleLCode', 'LCode 입력 필요']);
@@ -1260,6 +1262,7 @@
         address: address,
         coordinate: document.getElementById('singleCoordinate').value.trim(),
         hasNoMap: hasNoMap,
+        isWaiting: isWaiting,
         customUrl: customUrl,
         isDone: isTargetDoneForAdd
       };
@@ -1283,6 +1286,7 @@
       document.getElementById('modalCoordinateInput').value = currentCoordinate || '';
       document.getElementById('modalUrlInput').value = currentUrl || '';
       document.getElementById('modalNoMapCheck').checked = (hasNoMap === 'true' || hasNoMap === true);
+      { const wc = document.getElementById('modalWaitCheck'); if (wc) wc.checked = !!(getTasks().find(t => t.id === id) || {}).isWaiting; }
 
       const catSelect = document.getElementById('modalCategorySelect');
       if (catSelect) {
@@ -1392,6 +1396,7 @@
       const newCoordinate = document.getElementById('modalCoordinateInput').value.trim();
       let newUrl = document.getElementById('modalUrlInput').value.trim();
       const newHasNoMap = document.getElementById('modalNoMapCheck').checked;
+      const newIsWaiting = !!document.getElementById('modalWaitCheck')?.checked;
       const targetTabId = document.getElementById('modalTabSelect').value;
       const newCategory = document.getElementById('modalCategorySelect').value;
 
@@ -1424,6 +1429,7 @@
         item.coordinate = newCoordinate;
         item.customUrl = newUrl;
         item.hasNoMap = newHasNoMap;
+        item.isWaiting = newIsWaiting;
         if (item.category !== newCategory || targetTabId !== activeTabId) item.group = '';   // 출처나 탭이 바뀌면 소그룹에서 빠짐
         item.category = newCategory;
 
@@ -1982,13 +1988,13 @@
                  ondragover="handleDragOver(event)"
                  ondragleave="handleDragLeave(event)"
                  ondrop="handleDrop(event, '${item.id}')"
-                 class="dash-row${isDoneSection ? ' is-done' : ''}">
+                 class="dash-row${isDoneSection ? ' is-done' : ''}${item.isWaiting ? ' is-waiting' : ''}">
               ${lcodeHtml}
               <div class="dash-name">${nameHtml}${actionsHtml}</div>
               <div class="dash-sched">${schedHtml}</div>
               <div class="dash-slot">${linkMark}</div>
               <div class="dash-slot">${noInfoHtml}</div>
-              <div class="dash-slot">${addrHtml}</div>
+              <div class="dash-slot">${addrHtml}</div>${item.isWaiting ? '\n              <span class="dash-wait" aria-label="작업 대기"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,75.64V40a20,20,0,0,0-20-20H76A20,20,0,0,0,56,40V76a20.1,20.1,0,0,0,8,16l49.33,37L64,166a20.1,20.1,0,0,0-8,16v34a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V180.36a20.08,20.08,0,0,0-7.93-16L142.81,128l49.26-36.4A20.08,20.08,0,0,0,200,75.64ZM176,212H80V184l48-36,48,35.47Zm0-138.38-48,35.47L80,73V44h96Z"/></svg>작업 대기</span>' : ''}
             </div>
           `;
         });
@@ -3571,7 +3577,7 @@
     }
     // 머리줄 끌어 이동 (끄는 동안 시트가 마우스를 먹지 않게 막음)
     // 창 끝(왼쪽·오른쪽·아래·아래 모서리)을 끌어 크기 조절. 위쪽은 제목 줄이라 이동만
-    function sheetBindResize(win) {
+    function sheetBindResize(win, save = sheetSave) {
       const MINW = 320, MINH = 200;
       win.querySelectorAll('.sheet-rz').forEach(h => h.addEventListener('mousedown', e => {
         if (e.button !== 0 || win.classList.contains('is-min')) return;
@@ -3592,12 +3598,12 @@
           win.classList.remove('is-dragging'); delete document.documentElement.dataset.sheetResize;
           removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
           const q = win.getBoundingClientRect();
-          sheetSave({ x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) });
+          save({ x: Math.round(q.left), y: Math.round(q.top), w: Math.round(q.width), h: Math.round(q.height) });
         };
         addEventListener('mousemove', mv); addEventListener('mouseup', up);
       }));
     }
-    function sheetBindDrag(win) {
+    function sheetBindDrag(win, save = sheetSave) {
       const head = win.querySelector('.sheet-head');
       head.addEventListener('mousedown', e => {
         if (e.button !== 0 || e.target.closest('button, input, label')) return;
@@ -3608,13 +3614,13 @@
           win.style.left = Math.min(Math.max(0, r.left + ev.clientX - sx), innerWidth - 120) + 'px';
           win.style.top = Math.min(Math.max(0, r.top + ev.clientY - sy), innerHeight - 40) + 'px';
         };
-        const up = () => { win.classList.remove('is-dragging'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); const q = win.getBoundingClientRect(); sheetSave({ x: Math.round(q.left), y: Math.round(q.top) }); };
+        const up = () => { win.classList.remove('is-dragging'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up); const q = win.getBoundingClientRect(); save({ x: Math.round(q.left), y: Math.round(q.top) }); };
         addEventListener('mousemove', mv); addEventListener('mouseup', up);
       });
       // 크기 바꾸면 기억
       if (window.ResizeObserver) new ResizeObserver(() => {
         if (win.classList.contains('is-min') || !win.isConnected) return;
-        sheetSave({ w: Math.round(win.offsetWidth), h: Math.round(win.offsetHeight) });
+        save({ w: Math.round(win.offsetWidth), h: Math.round(win.offsetHeight) });
       }).observe(win);
     }
 
@@ -3853,3 +3859,198 @@
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gsyncReconcile(false); });
       setInterval(() => { if (document.visibilityState === 'visible') gsyncReconcile(false); }, 60000);
     })();
+
+    // ===== 청약 캘린더 미니창: 시트 창처럼 대시보드 위에 띄우는 작은 창 =====
+    // - 루틴 바 캘린더 단추: 미니창 열기/닫기 (전체 화면 캘린더일 때는 대시보드로 돌아감)
+    // - 창 머리줄: 끌어 이동 · 가장자리 끌어 크기 조절 · 투명도 · 전체 화면 · 접기 · 닫기
+    // - 캘린더 화면(#applicationCalendarView)을 창 안으로 옮겨 씀 (복사 아님 → 기능 그대로)
+    const CALWIN_KEY = 'dashboard_calwin_v1';
+    function calWinState() { try { return JSON.parse(localStorage.getItem(CALWIN_KEY) || '{}'); } catch (e) { return {}; } }
+    function calWinSave(patch) { const s = Object.assign(calWinState(), patch); storeSet(CALWIN_KEY, JSON.stringify(s)); return s; }
+    const calHome = document.createComment('appcal-home');
+    (function () { const v = document.getElementById('applicationCalendarView'); if (v) v.parentNode.insertBefore(calHome, v); })();
+    function calWinToggle() {
+      if (applicationCalendarVisible) { switchAppView(); return; }
+      if (document.getElementById('calWin')) calWinClose();
+      else if (document.getElementById('calDock')) calDockClose();
+      else if (calWinState().docked) calDockBuild(); else calWinBuild();
+    }
+    function calWinReturnView() {
+      const v = document.getElementById('applicationCalendarView'); if (!v) return;
+      v.classList.remove('in-win'); calHome.parentNode.insertBefore(v, calHome.nextSibling); v.classList.toggle('hidden', !applicationCalendarVisible);
+    }
+    function calWinClose(keepOpenFlag) {
+      const el = document.getElementById('calWin'); if (!el) return;
+      const r = el.getBoundingClientRect();
+      calWinSave({ x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: el.classList.contains('is-min') ? (calWinState().h || 560) : Math.round(r.height), open: !!keepOpenFlag });
+      calWinReturnView(); el.remove();
+      document.getElementById('calendarViewToggle')?.classList.remove('is-on');
+    }
+    function calWinBuild(dragEv) {
+      const view = document.getElementById('applicationCalendarView'); if (!view) return;
+      const s = calWinState();
+      const w = Math.min(s.w || 720, innerWidth - 32), h = Math.min(s.h || 560, innerHeight - 32);
+      const x = Math.min(Math.max(0, s.x != null ? s.x : innerWidth - w - 24), innerWidth - 120);
+      const y = Math.min(Math.max(0, s.y != null ? s.y : 72), innerHeight - 48);
+      const win = document.createElement('div');
+      win.id = 'calWin'; win.className = 'sheet-win cal-win';
+      win.style.cssText = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+      win.style.setProperty('--sheet-alpha', s.alpha != null ? s.alpha : 1);
+      const ico = p => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg>`;
+      win.innerHTML = `
+        <div class="sheet-head">
+          <span class="sheet-title">${ico('M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z')}<span class="sheet-name">청약 체크 캘린더</span></span>
+          <label class="sheet-alpha" title="투명도"><input type="range" min="0.35" max="1" step="0.05" value="${s.alpha != null ? s.alpha : 1}" aria-label="투명도"></label>
+          <button type="button" class="sheet-btn" data-act="full" title="전체 화면" aria-label="전체 화면">${ico('M220,48V88a12,12,0,0,1-24,0V60H168a12,12,0,0,1,0-24h40A12,12,0,0,1,220,48ZM88,196H60V168a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H88a12,12,0,0,0,0-24Zm120-40a12,12,0,0,0-12,12v28H168a12,12,0,0,0,0,24h40a12,12,0,0,0,12-12V168A12,12,0,0,0,208,156ZM88,36H48A12,12,0,0,0,36,48V88a12,12,0,0,0,24,0V60H88a12,12,0,0,0,0-24Z')}</button>
+          <button type="button" class="sheet-btn" data-act="min" title="접기" aria-label="접기">${ico('M228,128a12,12,0,0,1-12,12H40a12,12,0,0,1,0-24H216A12,12,0,0,1,228,128Z')}</button>
+          <button type="button" class="sheet-btn" data-act="close" title="닫기" aria-label="닫기">${ico('M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z')}</button>
+        </div>
+        <div class="sheet-body"></div>
+        <div class="sheet-rz" data-dir="w"></div><div class="sheet-rz" data-dir="e"></div><div class="sheet-rz" data-dir="s"></div><div class="sheet-rz" data-dir="sw"></div><div class="sheet-rz" data-dir="se"></div>`;
+      document.body.appendChild(win);
+      view.classList.add('in-win'); view.classList.remove('hidden');
+      win.querySelector('.sheet-body').appendChild(view);
+      appCalRender();
+      document.getElementById('calendarViewToggle')?.classList.add('is-on');
+      if (s.min) win.classList.add('is-min');
+      calWinSave({ open: true });
+      win.querySelector('.sheet-alpha input').oninput = e => { win.style.setProperty('--sheet-alpha', e.target.value); calWinSave({ alpha: +e.target.value }); };
+      win.querySelector('.sheet-head').addEventListener('click', e => {
+        const b = e.target.closest('[data-act]'); if (!b) return;
+        const act = b.dataset.act;
+        if (act === 'close') calWinClose();
+        else if (act === 'min') calWinSave({ min: win.classList.toggle('is-min') });
+        else if (act === 'full') { calWinClose(); switchAppView(1); }
+      });
+      calWinBindDrag(win, dragEv);
+      sheetBindResize(win, calWinSave);
+    }
+    // ←/→ 키 등으로 전체 화면 캘린더로 갈 때는 미니창을 먼저 닫음 (캘린더 화면은 하나뿐이라)
+    { const orig = toggleApplicationCalendar;
+      toggleApplicationCalendar = function () { if (!applicationCalendarVisible) { if (document.getElementById('calWin')) calWinClose(); if (document.getElementById('calDock')) calDockClose(); } orig(); };
+    }
+    addEventListener('pagehide', () => {
+      const el = document.getElementById('calWin'); if (!el) return;
+      const r = el.getBoundingClientRect(), patch = { x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width) };
+      if (!el.classList.contains('is-min')) patch.h = Math.round(r.height);
+      calWinSave(patch);
+    });
+
+    // ===== 미니창 ↔ 대시보드 아래 붙이기 =====
+    // - 미니창 머리줄을 끄는 동안 대시보드 아래 빈 곳에 '여기에 놓기' 자리 표시 → 놓으면 아래에 붙음
+    // - 붙은 캘린더의 머리줄을 위로/밖으로 끌면 다시 미니창으로 떨어짐 · 아래 손잡이로 높이 조절
+    const CALDOCK_MIN = 280, CALDOCK_DEF = 560;
+    const calIco = p => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="${p}"/></svg>`;
+    const CAL_ICO_CAL = 'M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z';
+    const CAL_ICO_FULL = 'M220,48V88a12,12,0,0,1-24,0V60H168a12,12,0,0,1,0-24h40A12,12,0,0,1,220,48ZM88,196H60V168a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H88a12,12,0,0,0,0-24Zm120-40a12,12,0,0,0-12,12v28H168a12,12,0,0,0,0,24h40a12,12,0,0,0,12-12V168A12,12,0,0,0,208,156ZM88,36H48A12,12,0,0,0,36,48V88a12,12,0,0,0,24,0V60H88a12,12,0,0,0,0-24Z';
+    const CAL_ICO_POP = 'M228,104a12,12,0,0,1-24,0V69l-59.51,59.51a12,12,0,0,1-17-17L187,52H152a12,12,0,0,1,0-24h64a12,12,0,0,1,12,12Zm-44,24a12,12,0,0,0-12,12v64H52V84h64a12,12,0,0,0,0-24H48A20,20,0,0,0,28,80V208a20,20,0,0,0,20,20H176a20,20,0,0,0,20-20V140A12,12,0,0,0,184,128Z';
+    const CAL_ICO_X = 'M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z';
+    function calUiZoom() { return parseFloat(document.getElementById('mainDashboardContainer')?.style.zoom) || 1; }
+    function calDockAnchor() { return document.querySelector('#mainDashboardContainer > .grid'); }
+
+    // 미니창 끌기: 시트 창과 같고, 끄는 동안 붙일 자리를 보여 줌
+    function calWinBindDrag(win, startEv) {
+      const head = win.querySelector('.sheet-head');
+      const begin = (e, ox, oy) => {
+        const r = win.getBoundingClientRect(), sx = e.clientX, sy = e.clientY;
+        const offX = ox != null ? ox : sx - r.left, offY = oy != null ? oy : sy - r.top;
+        win.classList.add('is-dragging');
+        const zone = calDockZoneShow();
+        let over = false;
+        const mv = ev => {
+          win.style.left = Math.min(Math.max(0, ev.clientX - offX), innerWidth - 120) + 'px';
+          win.style.top = Math.min(Math.max(0, ev.clientY - offY), innerHeight - 40) + 'px';
+          const z = zone && zone.getBoundingClientRect();
+          over = !!z && ev.clientX >= z.left && ev.clientX <= z.right && ev.clientY >= z.top && ev.clientY <= z.bottom;
+          if (zone) zone.classList.toggle('is-over', over);
+          win.classList.toggle('is-docking', over);
+        };
+        const up = () => {
+          win.classList.remove('is-dragging', 'is-docking'); removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+          calDockZoneHide();
+          if (over) { calWinClose(true); calWinSave({ docked: true, open: true }); calDockBuild(true); return; }
+          const q = win.getBoundingClientRect(); calWinSave({ x: Math.round(q.left), y: Math.round(q.top) });
+        };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+      };
+      head.addEventListener('mousedown', e => {
+        if (e.button !== 0 || e.target.closest('button, input, label')) return;
+        e.preventDefault(); begin(e);
+      });
+      if (window.ResizeObserver) new ResizeObserver(() => {
+        if (win.classList.contains('is-min') || !win.isConnected) return;
+        calWinSave({ w: Math.round(win.offsetWidth), h: Math.round(win.offsetHeight) });
+      }).observe(win);
+      if (startEv) begin(startEv, 120, 18);   // 붙은 캘린더에서 끌어낸 경우: 이어서 끌기
+    }
+    function calDockZoneShow() {
+      const a = calDockAnchor(); if (!a || applicationCalendarVisible) return null;
+      let z = document.getElementById('calDockZone');
+      if (!z) { z = document.createElement('div'); z.id = 'calDockZone'; z.innerHTML = '<span>여기에 놓으면 대시보드 아래에 붙음</span>'; a.after(z); }
+      return z;
+    }
+    function calDockZoneHide() { document.getElementById('calDockZone')?.remove(); }
+
+    // 대시보드 아래에 붙은 캘린더
+    function calDockBuild(scrollInto) {
+      const view = document.getElementById('applicationCalendarView'), a = calDockAnchor(); if (!view || !a) return;
+      const s = calWinState();
+      const dock = document.createElement('section');
+      dock.id = 'calDock';
+      dock.style.height = Math.max(CALDOCK_MIN, s.dockH || CALDOCK_DEF) + 'px';
+      dock.innerHTML = `
+        <div class="cal-dock-head" title="위로 끌어내면 미니창으로">
+          <span class="sheet-title">${calIco(CAL_ICO_CAL)}<span class="sheet-name">청약 체크 캘린더</span></span>
+          <button type="button" class="sheet-btn" data-act="pop" title="미니창으로 띄우기" aria-label="미니창으로 띄우기">${calIco(CAL_ICO_POP)}</button>
+          <button type="button" class="sheet-btn" data-act="full" title="전체 화면" aria-label="전체 화면">${calIco(CAL_ICO_FULL)}</button>
+          <button type="button" class="sheet-btn" data-act="close" title="닫기" aria-label="닫기">${calIco(CAL_ICO_X)}</button>
+        </div>
+        <div class="cal-dock-body"></div>
+        <div class="cal-dock-grip" role="separator" aria-label="높이 조절"><i></i></div>`;
+      a.after(dock);
+      view.classList.add('in-win'); view.classList.remove('hidden');
+      dock.querySelector('.cal-dock-body').appendChild(view);
+      appCalRender();
+      document.getElementById('calendarViewToggle')?.classList.add('is-on');
+      calWinSave({ open: true, docked: true });
+      dock.querySelector('.cal-dock-head').addEventListener('click', e => {
+        const b = e.target.closest('[data-act]'); if (!b) return;
+        if (b.dataset.act === 'close') calDockClose();
+        else if (b.dataset.act === 'pop') { calDockClose(true); calWinSave({ docked: false, open: true }); calWinBuild(); }
+        else if (b.dataset.act === 'full') { calDockClose(); switchAppView(1); }
+      });
+      // 머리줄을 끌어 12px 넘게 움직이면 미니창으로 떨어져 나와 그대로 따라옴
+      dock.querySelector('.cal-dock-head').addEventListener('mousedown', e => {
+        if (e.button !== 0 || e.target.closest('button')) return;
+        e.preventDefault();
+        const sx = e.clientX, sy = e.clientY;
+        const mv = ev => {
+          if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 12) return;
+          removeEventListener('mousemove', mv); removeEventListener('mouseup', up);
+          const w = calWinState().w || 720;
+          calDockClose(true);
+          calWinSave({ docked: false, open: true, x: Math.round(ev.clientX - 120), y: Math.round(ev.clientY - 18), w });
+          calWinBuild(ev);
+        };
+        const up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+      });
+      // 아래 손잡이로 높이 조절
+      dock.querySelector('.cal-dock-grip').addEventListener('mousedown', e => {
+        if (e.button !== 0) return; e.preventDefault();
+        const z = calUiZoom(), sy = e.clientY, h0 = dock.getBoundingClientRect().height / z;
+        document.documentElement.dataset.sheetResize = 's';
+        const mv = ev => { dock.style.height = Math.round(Math.min(1600, Math.max(CALDOCK_MIN, h0 + (ev.clientY - sy) / z))) + 'px'; };
+        const up = () => { delete document.documentElement.dataset.sheetResize; removeEventListener('mousemove', mv); removeEventListener('mouseup', up); calWinSave({ dockH: parseInt(dock.style.height) }); };
+        addEventListener('mousemove', mv); addEventListener('mouseup', up);
+      });
+      if (scrollInto) dock.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    function calDockClose(keepOpen) {
+      const dock = document.getElementById('calDock'); if (!dock) return;
+      calWinReturnView(); dock.remove();
+      if (!keepOpen) calWinSave({ open: false });
+      document.getElementById('calendarViewToggle')?.classList.remove('is-on');
+    }
+    // 새로고침 전 상태 그대로: 붙어 있었으면 아래에, 미니창이었으면 같은 자리에
+    if (calWinState().open) { if (calWinState().docked) calDockBuild(); else calWinBuild(); }

@@ -28,7 +28,7 @@
       </div>
 
       <div class="tb-group flex items-center shrink-0">
-        <button id="calendarViewToggle" onclick="switchAppView()" class="tb-btn text-slate-400 hover:text-slate-700 font-medium text-[11px] shrink-0 flex items-center gap-1 transition">
+        <button id="calendarViewToggle" onclick="calWinToggle()" class="tb-btn text-slate-400 hover:text-slate-700 font-medium text-[11px] shrink-0 flex items-center gap-1 transition">
           <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z"/></svg><span>청약 캘린더</span>
         </button>
         <i class="tb-sep" aria-hidden="true"></i>
@@ -392,6 +392,7 @@
                 <span class="em-checks">
                   <label class="em-check em-check-sm"><input type="checkbox" id="singleZoneCheck"> 구역</label>
                   <label class="em-check em-check-sm"><input type="checkbox" id="singleNoMapCheck"> 정보없음</label>
+                  <label class="em-check em-check-sm"><input type="checkbox" id="singleWaitCheck"> 작업 대기</label>
                 </span>
               </div>
               <input type="text" id="singleHouseNm" placeholder="" oninput="handleSingleHouseNameInput(this, event)" oncompositionend="handleSingleHouseNameInput(this)" onblur="handleSingleHouseNameInput(this)" class="w-full border rounded-lg p-2.5 text-xs border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
@@ -499,6 +500,7 @@
               <span class="em-checks">
                 <label class="em-check em-check-sm"><input type="checkbox" id="modalZoneCheck" onchange="toggleModalZone(this.checked)"> 구역</label>
                 <label class="em-check em-check-sm"><input type="checkbox" id="modalNoMapCheck"> 정보없음</label>
+                <label class="em-check em-check-sm"><input type="checkbox" id="modalWaitCheck"> 작업 대기</label>
               </span>
             </div>
             <input type="text" id="modalHouseNmInput" placeholder="" oninput="syncModalZoneCheck()" class="w-full border rounded-lg p-2.5 text-xs border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">

@@ -5734,3 +5734,42 @@ body { background: var(--f-page) !important; }
 /* 메뉴 폭 = 가장 긴 글자 줄 기준 (고정 최소 폭 없음), 글자 왼쪽은 아래 단추 아이콘(9px)에 맞춤 */
 .gsync-menu .gsync-info { padding: 5px 12px 6px 9px; margin-bottom: 4px; border-bottom: 1px solid #eef2f6; color: #64748b; font-size: 11px; line-height: 16px; white-space: nowrap; }
 .gsync-menu .gsync-info b { color: #1e293b; font-weight: 600; }
+
+/* ---------- 청약 캘린더 미니창 (시트 창과 같은 틀) ---------- */
+.cal-win .sheet-body { display: block; background: var(--f-board, #f8fafc); }
+#applicationCalendarView.in-win { border: 0 !important; border-radius: 0 !important; box-shadow: none !important; background: transparent !important; overflow: visible !important; }
+#applicationCalendarView.in-win .appcal-view-header { padding: 6px 8px; min-height: 0; }
+#applicationCalendarView.in-win .appcal-view-title { display: none; }
+#applicationCalendarView.in-win .appcal-view-actions { width: 100%; justify-content: flex-end; }
+#applicationCalendarView.in-win .appcal-layout { display: block; padding: 0 8px 8px !important; }
+#applicationCalendarView.in-win .appcal-layout > aside { display: none; }
+#applicationCalendarView.in-win .appcal-cell { min-height: 92px; padding: 4px; }
+#calendarViewToggle.is-on { color: #2563eb !important; background: #eff4fe; }
+/* 미니창 → 대시보드 아래 붙이기 */
+#calDockZone { margin-top: 12px; height: 140px; display: grid; place-items: center; border: 2px dashed #93b4e8; border-radius: 12px; background: rgba(255, 255, 255, .55); color: #3d5f9e; font-size: 13px; font-weight: 600; }
+#calDockZone.is-over { background: #e3ecfb; border-color: #3b82f6; color: #1d4ed8; }
+.cal-win.is-docking { opacity: .55; }
+#calDock { margin-top: 12px; display: flex; flex-direction: column; background: #fff; border: 1px solid var(--tray-line, #c3cdd9); border-radius: 12px; overflow: hidden; }
+#calDock .cal-dock-head { display: flex; align-items: center; gap: 2px; height: 36px; padding: 0 6px 0 12px; border-bottom: 1px solid #f1f5f9; background: #f8fafc; cursor: grab; flex: 0 0 auto; }
+#calDock .cal-dock-head .sheet-title { flex: 1; }
+#calDock .cal-dock-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; background: var(--f-board, #f8fafc); }
+#calDock .cal-dock-grip { flex: 0 0 10px; display: grid; place-items: center; cursor: ns-resize; border-top: 1px solid #f1f5f9; }
+#calDock .cal-dock-grip i { width: 40px; height: 3px; border-radius: 2px; background: #c3cdd9; }
+#calDock .cal-dock-grip:hover i { background: #60a5fa; }
+.cal-win .sheet-title svg, #calDock .sheet-title svg { color: #3b82f6; }
+
+/* ---------- 작업 대기 라벨: 링크 · 정보없음 · 주소 아이콘 자리에 표시 (줄에 마우스를 올리면 아이콘이 다시 보임) ---------- */
+.dash-row.is-waiting > * { grid-row: 1; }
+.dash-row.is-waiting > :nth-child(1) { grid-column: 1; }
+.dash-row.is-waiting > :nth-child(2) { grid-column: 2; }
+.dash-row.is-waiting > :nth-child(3) { grid-column: 3; }
+.dash-row.is-waiting > :nth-child(4) { grid-column: 4; }
+.dash-row.is-waiting > :nth-child(5) { grid-column: 5; }
+.dash-row.is-waiting > :nth-child(6) { grid-column: 6; }
+.dash-row.is-waiting > .dash-wait { grid-column: 4 / 7; justify-self: end; }
+.dash-row.is-waiting .dash-slot { visibility: hidden; }
+.dash-row.is-waiting:hover .dash-slot { visibility: visible; }
+.dash-row.is-waiting:hover .dash-wait { visibility: hidden; }
+.dash-wait { display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 6px 0 5px; border-radius: 5px; background: #fdf1de; color: #a1622a; font-size: 10px; font-weight: 600; line-height: 1; white-space: nowrap; pointer-events: none; }
+.dash-wait svg { width: 10px; height: 10px; flex: 0 0 10px; }
+.dash-row.is-done .dash-wait { opacity: .6; }
