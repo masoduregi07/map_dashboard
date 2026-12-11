@@ -2938,6 +2938,7 @@
     (function rowContextMenu() {
       const sv = d => `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${d}</svg>`;   // Phosphor Bold
       const IC = {
+        wait: sv('<path d="M200,75.64V40a20,20,0,0,0-20-20H76A20,20,0,0,0,56,40V76a20.1,20.1,0,0,0,8,16l49.33,37L64,166a20.1,20.1,0,0,0-8,16v34a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V180.36a20.08,20.08,0,0,0-7.93-16L142.81,128l49.26-36.4A20.08,20.08,0,0,0,200,75.64ZM176,212H80V184l48-36,48,35.47Zm0-138.38-48,35.47L80,73V44h96Z"/>'),
         sheet: sv('<path d="M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z"/>'),
         names: sv('<path d="M212,56V88a12,12,0,0,1-24,0V68H140V188h20a12,12,0,0,1,0,24H96a12,12,0,0,1,0-24h20V68H68V88a12,12,0,0,1-24,0V56A12,12,0,0,1,56,44H200A12,12,0,0,1,212,56Z"/>'),
         group: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM90.61,56l10.67,12H44V56ZM212,196H44V92H212Zm-72-76v12h12a12,12,0,0,1,0,24H140v12a12,12,0,0,1-24,0V156H104a12,12,0,0,1,0-24h12V120a12,12,0,0,1,24,0Z"/>'),
@@ -2961,7 +2962,9 @@
       const showRows = () => {
         const n = selectedItemIds.size, cnt = n > 1 ? `${n}개` : '', sel = selItems();
         const canGroup = sel.some(i => !i.isDone), hasG = sel.some(i => !i.isDone && sgName(i));
+        const allWait = sel.length > 0 && sel.every(i => i.isWaiting);
         menu.innerHTML = btn('sheet', IC.sheet, '시트 복사', cnt) + btn('names', IC.names, '이름 복사', cnt)
+          + SEP + btn('wait', IC.wait, allWait ? '작업 대기 해제' : '작업 대기 표시', cnt)
           + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '')
           + SEP + btn('delete', IC.trash, '삭제', cnt, ' class="is-danger"');
         place();
@@ -3003,6 +3006,7 @@
           else if (act === 'tabrename' && c) renameTab(c.id);
           else if (act === 'tabdel' && c) deleteTab(c.id);
           else if (act === 'ungroup') sgUngroupSelected();
+          else if (act === 'wait') toggleWaitingSelected();
           else if (act === 'delete') deleteSelectedItems();
           else if (act === 'pick') sgAssign(b.dataset.g);
           else if (act === 'sgsel' && c) sgSelectAll(c.cat, c.g);
@@ -3055,6 +3059,16 @@
       window.addEventListener('scroll', e => { if (menu && !menu.hidden && !menu.contains(e.target)) close(); }, true);
       window.addEventListener('resize', close); window.addEventListener('blur', () => { if (!(menu && menu.contains(document.activeElement))) close(); });
     })();
+
+    /* ===== 우클릭 메뉴 → 선택한 항목 작업 대기 표시 / 해제 (모두 대기면 해제, 아니면 모두 표시) ===== */
+    function toggleWaitingSelected() {
+      const data = getTasks(), sel = data.filter(i => selectedItemIds.has(i.id));
+      if (!sel.length) return;
+      const on = !sel.every(i => i.isWaiting);
+      sel.forEach(i => { i.isWaiting = on; });
+      saveTasks(data); renderList();
+      showToast(`${sel.length > 1 ? sel.length + '개 ' : ''}작업 대기 ${on ? '표시' : '해제'}.`);
+    }
 
     /* ===== 우클릭 메뉴 → 선택한 항목 삭제 (1개면 이름, 여러 개면 개수로 확인) ===== */
     async function deleteSelectedItems() {
