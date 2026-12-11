@@ -252,6 +252,14 @@
           </div>
 
           <div id="doneContainer" class="space-y-1 overflow-visible"></div>
+          <!-- 작업 완료 보드 아래: 작업 대기 영역 (끌어다 놓으면 작업 대기) -->
+          <section id="waitSection" ondragover="waitDragOver(event)" ondragleave="waitDragLeave(event)" ondrop="waitDrop(event)">
+            <div class="wait-head">
+              <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,75.64V40a20,20,0,0,0-20-20H76A20,20,0,0,0,56,40V76a20.1,20.1,0,0,0,8,16l49.33,37L64,166a20.1,20.1,0,0,0-8,16v34a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V180.36a20.08,20.08,0,0,0-7.93-16L142.81,128l49.26-36.4A20.08,20.08,0,0,0,200,75.64ZM176,212H80V184l48-36,48,35.47Zm0-138.38-48,35.47L80,73V44h96Z"/></svg>
+              <span>작업 대기</span><span id="waitCount" class="wait-count">0</span>
+            </div>
+            <div id="waitContainer" class="space-y-1 overflow-visible"></div>
+          </section>
           <div id="dockArea" class="dock-area" hidden></div>
         </div>
       </div>

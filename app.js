@@ -120,7 +120,7 @@
     function updateTabCounts() {
       document.querySelectorAll('.tab-count[data-count-for]').forEach(el => {
         const tab = tabsData.find(t => t.id === el.dataset.countFor);
-        el.textContent = tab ? (tab.tasks || []).filter(t => !t.isDone).length : 0;
+        el.textContent = tab ? (tab.tasks || []).filter(t => !t.isDone && !t.isWaiting).length : 0;   // 작업 대기는 빼고 셈 (왼쪽 목록 개수와 같게)
       });
     }
 
@@ -214,7 +214,7 @@
               ${TAB_ICON[tab.title] ? `<svg class="tab-category-icon" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">${TAB_ICON[tab.title]}</svg>` : ''}
               <span class="truncate max-w-[110px]" ondblclick="event.stopPropagation(); renameTab('${tab.id}')" title="두 번 눌러 이름 변경 · 우클릭으로 메뉴">${tab.title}</span>
               <span class="tab-end">
-                <span class="tab-count" data-count-for="${tab.id}" title="진행 중">${(tab.tasks || []).filter(t => !t.isDone).length}</span>
+                <span class="tab-count" data-count-for="${tab.id}" title="진행 중">${(tab.tasks || []).filter(t => !t.isDone && !t.isWaiting).length}</span>
               </span>
             </div>
             ${(!isActive && !isNextActive && idx < tabsData.length - 1) ? `
@@ -497,8 +497,9 @@
 
       data.forEach(item => {
         if (selectedItemIds.has(item.id)) {
-          if (item.isDone !== targetIsDone) {
+          if (item.isDone !== targetIsDone || (!targetIsDone && item.isWaiting)) {
             item.isDone = targetIsDone;
+            if (!targetIsDone) item.isWaiting = false;   // 진행 중 목록으로 끌어 오면 작업 대기 해제
             count++;
           }
         }
@@ -509,6 +510,18 @@
         renderList();
         showToast(targetIsDone ? `${selectedItemIds.size}개 완료로 이동` : `${selectedItemIds.size}개 진행 중으로 이동`);
       }
+    }
+
+    // 작업 대기 영역: 끌어다 놓으면 작업 대기 (완료 항목도 진행 중 + 작업 대기로)
+    function waitDragOver(e) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('is-drop'); }
+    function waitDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('is-drop'); }
+    function waitDrop(e) {
+      e.preventDefault(); e.stopPropagation();
+      e.currentTarget.classList.remove('is-drop');
+      if (!draggedItemId || selectedItemIds.size === 0) return;
+      const data = getTasks(); let count = 0;
+      data.forEach(item => { if (selectedItemIds.has(item.id) && (!item.isWaiting || item.isDone)) { item.isWaiting = true; item.isDone = false; count++; } });
+      if (count) { saveTasks(data); renderList(); showToast(`${count}개 작업 대기로 이동`); }
     }
 
     function toggleMemoDrawer() {
@@ -1757,8 +1770,9 @@
       todoContainer.innerHTML = '';
       doneContainer.innerHTML = '';
 
-      const todoItems = data.filter(i => !i.isDone);
+      const todoItems = data.filter(i => !i.isDone && !i.isWaiting);   // 작업 대기는 작업 완료 아래 영역으로
       const doneItems = data.filter(i => i.isDone);
+      const waitItems = data.filter(i => !i.isDone && i.isWaiting);
 
       updateFacilitySortControl();
       const facilityDateSortEnabled = isFacilityDateSortEnabled();
@@ -1770,6 +1784,13 @@
 
       renderGroupedSection(sortedTodoItems, todoContainer, false);
       renderGroupedSection(sortedDoneItems, doneContainer, true);
+      const waitContainer = document.getElementById('waitContainer');
+      if (waitContainer) {
+        document.getElementById('waitCount').innerText = waitItems.length;
+        waitContainer.innerHTML = '';
+        if (waitItems.length) renderGroupedSection(facilityDateSortEnabled ? sortFacilityItemsByDate(waitItems) : waitItems, waitContainer, false);
+        else waitContainer.innerHTML = '<div class="wait-empty">항목을 여기로 끌어 놓으면 작업 대기</div>';
+      }
 
       updateSelectionStyles();
       searchMarkHit();
