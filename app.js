@@ -3634,16 +3634,20 @@
     // 1024px 미만(태블릿·모바일)은 원래 크기로 두고 기존 반응형 배치를 따름.
     // 시트 창·메모장처럼 화면 위에 뜨는 창은 크기를 바꾸지 않음.
     const UI_BASE_W = 1280, UI_MIN = 0.8, UI_MAX = 1;
+    const UI_SB_W = (() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;top:-999px;width:100px;height:100px;overflow:scroll'; document.body.appendChild(d); const w = d.offsetWidth - d.clientWidth; d.remove(); return w; })();   // 이 브라우저의 세로 스크롤바 폭
     function fitUiScale() {
       const box = document.getElementById('mainDashboardContainer'); if (!box) return;
+      // 기준 폭은 창 폭(innerWidth, 스크롤바 포함)으로 고정.
+      // body 폭을 쓰면: 목록 길이 변화 → 세로 스크롤바 생김/사라짐 → 폭 변화 → 배율 변화 → 높이 변화 → 다시 스크롤바… 무한 반복(화면이 커졌다 작아졌다)
+      // 스크롤바 폭은 있든 없든 항상 뺌 → 스크롤바가 생겨도 가로로 넘치지 않음
       const cs = getComputedStyle(document.body);
-      const avail = document.body.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      const avail = innerWidth - UI_SB_W - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
       const z = innerWidth < 1024 ? 1 : Math.min(UI_MAX, Math.max(UI_MIN, avail / UI_BASE_W));
-      box.style.zoom = Math.abs(z - 1) < 0.005 ? '' : z.toFixed(3);
+      const next = Math.abs(z - 1) < 0.005 ? '' : z.toFixed(3);
+      if (box.style.zoom !== next) box.style.zoom = next;
     }
     fitUiScale();
     addEventListener('resize', fitUiScale);
-    if (window.ResizeObserver) new ResizeObserver(fitUiScale).observe(document.body);
 
     // ===== 구글 계정 동기화: 데이터를 내 구글 드라이브의 앱 전용 숨김 폴더(appDataFolder)에 저장 =====
     // - 서버 없이 브라우저에서 바로 구글 로그인(Google Identity Services) → 드라이브 API 호출
