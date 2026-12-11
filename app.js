@@ -3644,3 +3644,208 @@
     fitUiScale();
     addEventListener('resize', fitUiScale);
     if (window.ResizeObserver) new ResizeObserver(fitUiScale).observe(document.body);
+
+    // ===== 구글 계정 동기화: 데이터를 내 구글 드라이브의 앱 전용 숨김 폴더(appDataFolder)에 저장 =====
+    // - 서버 없이 브라우저에서 바로 구글 로그인(Google Identity Services) → 드라이브 API 호출
+    // - 저장 대상은 백업 · 복원과 같은 항목(BACKUP_KEYS). 파일 1개(dashboard-sync.json)
+    // - 바뀐 것을 판단하는 기준: 내용 해시. 마지막으로 맞춘 해시(lastHash)와 비교해
+    //     이 기기만 바뀜 → 올림 · 드라이브만 바뀜 → 받아서 새로고침 · 둘 다 바뀜 → 어느 쪽을 쓸지 물음
+    // - 로그인 토큰은 1시간짜리. 만료되면 자동 팝업 없이 단추에 '다시 연결' 표시
+    const GSYNC_CLIENT_ID = '737432106953-s758e8s26uloi0qv1397glee9i2hgptk.apps.googleusercontent.com';   // 구글 클라우드 콘솔에서 만든 OAuth 클라이언트 ID (…apps.googleusercontent.com)
+    const GSYNC_KEY = 'dashboard_gsync_v1';
+    const GSYNC_FILE = 'dashboard-sync.json';
+    const GSYNC_SCOPE = 'https://www.googleapis.com/auth/drive.appdata openid email profile';
+    let gsyncTokenClient = null, gsyncBusy = false, gsyncPushTimer = null, gsyncStatus = 'off', gsyncErr = '';
+
+    function gsyncState() { try { return JSON.parse(localStorage.getItem(GSYNC_KEY) || '{}'); } catch (e) { return {}; } }
+    function gsyncSave(patch) { const s = Object.assign(gsyncState(), patch); try { localStorage.setItem(GSYNC_KEY, JSON.stringify(s)); } catch (e) {} return s; }
+    function gsyncTokenOk() { const s = gsyncState(); return !!(s.token && s.exp && Date.now() < s.exp - 60000); }
+    function gsyncLinked() { return !!gsyncState().email; }
+
+    // 보낼 내용: 항목 순서를 고정해 같은 데이터면 항상 같은 글자열 → 같은 해시
+    function gsyncPayload() {
+      const data = {}; BACKUP_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) data[k] = v; });
+      return JSON.stringify({ app: BACKUP_APP_ID, version: 1, data });
+    }
+    function gsyncHash(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(16).padStart(8, '0') + '-' + str.length; }
+
+    // ---- 구글 로그인 ----
+    function gsyncLoadGis() {
+      if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+      return new Promise((res, rej) => {
+        const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+        s.onload = () => res(); s.onerror = () => rej(new Error('구글 로그인 스크립트를 불러오지 못함'));
+        document.head.appendChild(s);
+      });
+    }
+    async function gsyncRequestToken(prompt) {
+      await gsyncLoadGis();
+      return new Promise((res, rej) => {
+        const st = gsyncState();
+        gsyncTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: GSYNC_CLIENT_ID, scope: GSYNC_SCOPE, hint: st.email || undefined,
+          callback: r => { if (r && r.access_token) { gsyncSave({ token: r.access_token, exp: Date.now() + (Number(r.expires_in) || 3600) * 1000 }); res(); } else rej(new Error((r && r.error) || '로그인 취소')); },
+          error_callback: e => rej(new Error((e && (e.message || e.type)) || '로그인 창이 닫힘')),
+        });
+        gsyncTokenClient.requestAccessToken({ prompt });
+      });
+    }
+    async function gsyncSignIn() {
+      if (!GSYNC_CLIENT_ID) { uiAlert('구글 동기화를 쓰려면 먼저 구글 클라우드에서 OAuth 클라이언트 ID를 만들어 코드에 넣어야 함.', { title: '설정 필요' }); return; }
+      try {
+        gsyncSetStatus('syncing');
+        await gsyncRequestToken(gsyncLinked() ? '' : 'consent');
+        if (!gsyncLinked()) {
+          const u = await gsyncApi('https://www.googleapis.com/oauth2/v3/userinfo');
+          gsyncSave({ email: u.email || '', name: u.name || '', lastHash: '' });
+        }
+        await gsyncReconcile(true);
+      } catch (e) { gsyncFail(e); }
+    }
+    async function gsyncSignOut() {
+      if (!await uiConfirm('구글 동기화 연결을 끊을까?\n이 기기의 데이터는 그대로 남고, 드라이브의 데이터도 지워지지 않음.', { title: '동기화 해제', okLabel: '연결 끊기' })) return;
+      const t = gsyncState().token;
+      try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {}); } catch (e) {}
+      try { localStorage.removeItem(GSYNC_KEY); } catch (e) {}
+      gsyncSetStatus('off'); showToast('구글 동기화 연결 해제.');
+    }
+
+    // ---- 드라이브 API ----
+    async function gsyncApi(url, opts = {}) {
+      const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + gsyncState().token }, opts.headers || {}) }));
+      if (r.status === 401) { gsyncSave({ token: '', exp: 0 }); throw Object.assign(new Error('로그인 만료'), { expired: true }); }
+      if (!r.ok) throw new Error('드라이브 오류 ' + r.status);
+      return opts.raw ? r.text() : r.json();
+    }
+    async function gsyncFindFile() {
+      const q = encodeURIComponent(`name='${GSYNC_FILE}' and trashed=false`);
+      const j = await gsyncApi(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime,appProperties)&orderBy=modifiedTime desc`);
+      return (j.files || [])[0] || null;
+    }
+    async function gsyncUpload(fileId, body, hash) {
+      const meta = fileId ? { appProperties: { h: hash } } : { name: GSYNC_FILE, parents: ['appDataFolder'], appProperties: { h: hash } };
+      const b = 'gsync' + Math.random().toString(36).slice(2);
+      const multipart = `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`;
+      const url = fileId
+        ? `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`
+        : 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id';
+      return gsyncApi(url, { method: fileId ? 'PATCH' : 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body: multipart });
+    }
+
+    // ---- 맞추기: 이 기기 ↔ 드라이브 ----
+    async function gsyncReconcile(interactive) {
+      if (gsyncBusy || !gsyncLinked()) return;
+      if (!gsyncTokenOk()) { gsyncSetStatus('paused'); return; }
+      gsyncBusy = true; gsyncSetStatus('syncing');
+      try {
+        const st = gsyncState();
+        const local = gsyncPayload(), localHash = gsyncHash(local);
+        const file = await gsyncFindFile();
+        const remoteHash = file && file.appProperties ? file.appProperties.h : '';
+        if (!file) { await gsyncUpload(null, local, localHash); gsyncDone(localHash); return; }
+        if (remoteHash === localHash) { gsyncDone(localHash); return; }
+        const localChanged = localHash !== st.lastHash, remoteChanged = remoteHash !== st.lastHash;
+        if (localChanged && !remoteChanged) { await gsyncUpload(file.id, local, localHash); gsyncDone(localHash); return; }
+        if (remoteChanged && !localChanged) { await gsyncApplyRemote(file, remoteHash); return; }
+        // 둘 다 바뀜 (또는 이 기기를 처음 연결): 사용자가 고름. 자동 동기화 중이면 멈추고 표시만
+        if (!interactive) { gsyncSetStatus('conflict'); return; }
+        gsyncBusy = false;
+        const when = new Date(file.modifiedTime).toLocaleString('ko-KR');
+        if (await uiConfirm(`드라이브에 이 기기와 다른 데이터가 있음 (드라이브 저장: ${when}).\n드라이브 데이터를 이 기기로 가져올까?\n이 기기의 지금 데이터는 드라이브 내용으로 바뀌고 새로고침됨.`, { title: '동기화 — 어느 데이터를 쓸까', okLabel: '드라이브 데이터 가져오기', cancelLabel: '다른 선택' })) {
+          gsyncBusy = true; await gsyncApplyRemote(file, remoteHash); return;
+        }
+        if (await uiConfirm('이 기기 데이터로 드라이브를 덮어쓸까?\n다른 기기에서 저장한 드라이브 데이터는 이 기기 내용으로 바뀜.', { title: '동기화 — 이 기기 데이터로', okLabel: '이 기기 데이터 올리기', tone: 'danger' })) {
+          gsyncBusy = true; await gsyncUpload(file.id, local, localHash); gsyncDone(localHash); return;
+        }
+        gsyncSetStatus('conflict');
+      } catch (e) { gsyncFail(e); }
+      finally { gsyncBusy = false; }
+    }
+    async function gsyncApplyRemote(file, remoteHash) {
+      const text = await gsyncApi(`https://www.googleapis.com/drive/v3/files/${file.id}?alt=media`, { raw: true });
+      let payload; try { payload = JSON.parse(text); } catch (e) { throw new Error('드라이브 데이터를 읽을 수 없음'); }
+      if (!payload || payload.app !== BACKUP_APP_ID || !payload.data) throw new Error('이 대시보드의 데이터가 아님');
+      // 백업 복원과 같은 방식: 실패하면 원래대로 되돌림
+      const snapshot = {}; BACKUP_KEYS.forEach(k => { snapshot[k] = localStorage.getItem(k); });
+      try {
+        BACKUP_KEYS.forEach(k => localStorage.removeItem(k));
+        BACKUP_KEYS.forEach(k => { if (Object.prototype.hasOwnProperty.call(payload.data, k)) localStorage.setItem(k, String(payload.data[k])); });
+      } catch (e) {
+        BACKUP_KEYS.forEach(k => localStorage.removeItem(k));
+        BACKUP_KEYS.forEach(k => { if (snapshot[k] !== null) { try { localStorage.setItem(k, snapshot[k]); } catch (e2) {} } });
+        throw new Error('저장 공간 부족으로 드라이브 데이터를 넣지 못함');
+      }
+      gsyncSave({ lastHash: gsyncHash(gsyncPayload()), lastSyncAt: new Date().toISOString() });
+      try { sessionStorage.setItem('gsync_pulled', '1'); } catch (e) {}
+      location.reload();
+    }
+    function gsyncDone(hash) { gsyncSave({ lastHash: hash, lastSyncAt: new Date().toISOString() }); gsyncErr = ''; gsyncSetStatus('ok'); }
+    function gsyncFail(e) {
+      if (e && e.expired) { gsyncSetStatus('paused'); return; }
+      gsyncErr = (e && e.message) || '알 수 없는 오류'; gsyncSetStatus('error');
+    }
+
+    // 바뀐 내용은 3초 모아서 올림 (저장할 때마다 바로 보내지 않음)
+    function gsyncSchedulePush() {
+      if (!gsyncLinked()) return;
+      clearTimeout(gsyncPushTimer);
+      gsyncPushTimer = setTimeout(() => gsyncReconcile(false), 3000);
+    }
+    const gsyncStoreSetOrig = storeSet;
+    storeSet = function (key, value) { const ok = gsyncStoreSetOrig(key, value); if (ok && BACKUP_KEYS.includes(key)) gsyncSchedulePush(); return ok; };
+
+    // ---- 단추 · 메뉴 ----
+    const GSYNC_LABEL = { off: '구글 동기화', ok: '동기화됨', syncing: '동기화 중…', paused: '다시 연결 필요', error: '동기화 오류', conflict: '데이터 선택 필요' };
+    function gsyncSetStatus(s) {
+      gsyncStatus = s;
+      const b = document.getElementById('gsyncBtn'); if (!b) return;
+      b.dataset.state = s;
+      const sp = b.querySelector('span'); if (sp) sp.textContent = GSYNC_LABEL[s] || GSYNC_LABEL.off;
+      const m = document.getElementById('gsyncMenu'); if (m && !m.hidden) gsyncRenderMenu();
+    }
+    function gsyncAgo(iso) {
+      if (!iso) return '아직 없음';
+      const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+      if (s < 60) return '방금'; if (s < 3600) return Math.floor(s / 60) + '분 전'; if (s < 86400) return Math.floor(s / 3600) + '시간 전';
+      return new Date(iso).toLocaleString('ko-KR');
+    }
+    function gsyncRenderMenu() {
+      const m = document.getElementById('gsyncMenu'); if (!m) return;
+      const st = gsyncState();
+      const IC_IN = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M144.49,136.49l-40,40a12,12,0,0,1-17-17L107,140H24a12,12,0,0,1,0-24h83L87.51,96.49a12,12,0,0,1,17-17l40,40A12,12,0,0,1,144.49,136.49ZM200,28H136a12,12,0,0,0,0,24h52V204H136a12,12,0,0,0,0,24h64a12,12,0,0,0,12-12V40A12,12,0,0,0,200,28Z"/></svg>';
+      const IC_SYNC = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,48V96a12,12,0,0,1-12,12H168a12,12,0,0,1,0-24h19l-7.8-7.8a75.55,75.55,0,0,0-53.32-22.26h-.43A75.49,75.49,0,0,0,72.39,75.57,12,12,0,1,1,55.61,58.41a99.38,99.38,0,0,1,69.87-28.47H126A99.42,99.42,0,0,1,196.2,59.23L204,67V48a12,12,0,0,1,24,0ZM183.61,180.43a75.49,75.49,0,0,1-53.09,21.63h-.43A75.55,75.55,0,0,1,76.77,179.8L69,172H88a12,12,0,0,0,0-24H40a12,12,0,0,0-12,12v48a12,12,0,0,0,24,0V189l7.8,7.8A99.42,99.42,0,0,0,130,226.06h.56a99.38,99.38,0,0,0,69.87-28.47,12,12,0,0,0-16.78-17.16Z"/></svg>';
+      const IC_OUT = '<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M116,216a12,12,0,0,1-12,12H48a20,20,0,0,1-20-20V48A20,20,0,0,1,48,28h56a12,12,0,0,1,0,24H52V204h52A12,12,0,0,1,116,216Zm108.49-96.49-40-40a12,12,0,0,0-17,17L187,116H104a12,12,0,0,0,0,24h83l-19.52,19.51a12,12,0,0,0,17,17l40-40A12,12,0,0,0,224.49,119.51Z"/></svg>';
+      if (!gsyncLinked()) {
+        m.innerHTML = `<div class="gsync-info">PC · 모바일 어디서든 같은 데이터를 쓰도록<br>내 구글 드라이브(앱 전용 숨김 폴더)에 저장</div>`
+          + `<button type="button" role="menuitem" data-act="in">${IC_IN}<span>구글 계정으로 연결</span></button>`;
+      } else {
+        const note = gsyncStatus === 'error' ? `오류: ${sgEsc(gsyncErr)}` : gsyncStatus === 'paused' ? '로그인이 만료됨 · 다시 연결 필요' : gsyncStatus === 'conflict' ? '이 기기와 드라이브 데이터가 다름 · 지금 동기화를 눌러 선택' : `마지막 동기화: ${gsyncAgo(st.lastSyncAt)}`;
+        m.innerHTML = `<div class="gsync-info"><b>${sgEsc(st.email || '')}</b><br>${note}</div>`
+          + `<button type="button" role="menuitem" data-act="${gsyncTokenOk() ? 'now' : 'in'}">${gsyncTokenOk() ? IC_SYNC + '<span>지금 동기화</span>' : IC_IN + '<span>다시 연결</span>'}</button>`
+          + `<button type="button" role="menuitem" data-act="out">${IC_OUT}<span>연결 끊기</span></button>`;
+      }
+    }
+    function gsyncCloseMenu() { const m = document.getElementById('gsyncMenu'); if (m) m.hidden = true; const b = document.getElementById('gsyncBtn'); if (b) { b.classList.remove('is-open'); b.setAttribute('aria-expanded', 'false'); } }
+    function gsyncToggleMenu(e) {
+      e.stopPropagation(); tbCloseMore();
+      const m = document.getElementById('gsyncMenu'); if (!m) return;
+      if (!m.hidden) { gsyncCloseMenu(); return; }
+      gsyncRenderMenu(); m.hidden = false;
+      const b = document.getElementById('gsyncBtn'); b.classList.add('is-open'); b.setAttribute('aria-expanded', 'true');
+    }
+    document.addEventListener('click', e => {
+      const it = e.target.closest('#gsyncMenu button[data-act]');
+      if (it) { const a = it.dataset.act; gsyncCloseMenu(); if (a === 'in') gsyncSignIn(); else if (a === 'now') gsyncReconcile(true); else if (a === 'out') gsyncSignOut(); return; }
+      if (!e.target.closest('.gsync-wrap')) gsyncCloseMenu();
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') gsyncCloseMenu(); });
+
+    // 시작 · 다시 볼 때 · 1분마다 드라이브와 맞춤 (다른 기기에서 바꾼 내용 받기)
+    (function gsyncBoot() {
+      if (!gsyncLinked()) { gsyncSetStatus('off'); return; }
+      let pulled = false; try { pulled = sessionStorage.getItem('gsync_pulled') === '1'; sessionStorage.removeItem('gsync_pulled'); } catch (e) {}
+      if (pulled) { gsyncSetStatus('ok'); showToast('드라이브의 최신 데이터로 맞춤.'); }
+      else gsyncReconcile(false);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gsyncReconcile(false); });
+      setInterval(() => { if (document.visibilityState === 'visible') gsyncReconcile(false); }, 60000);
+    })();

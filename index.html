@@ -44,6 +44,12 @@
         <button id="coordOpenBtn" type="button" onclick="clipOpen('coord')" class="tb-btn text-slate-400 hover:text-slate-700 font-medium text-[11px] shrink-0 flex items-center gap-1 transition">
           <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M128,60a44,44,0,1,0,44,44A44.05,44.05,0,0,0,128,60Zm0,64a20,20,0,1,1,20-20A20,20,0,0,1,128,124Zm0-112a92.1,92.1,0,0,0-92,92c0,77.36,81.64,135.4,85.12,137.83a12,12,0,0,0,13.76,0,259,259,0,0,0,42.18-39C205.15,170.57,220,136.37,220,104A92.1,92.1,0,0,0,128,12Zm31.3,174.71A249.35,249.35,0,0,1,128,216.89a249.35,249.35,0,0,1-31.3-30.18C80,167.37,60,137.31,60,104a68,68,0,0,1,136,0C196,137.31,176,167.37,159.3,186.71Z"/></svg><span>좌표 변환</span>
         </button>
+        <div class="tb-more gsync-wrap">
+          <button id="gsyncBtn" type="button" data-state="off" onclick="gsyncToggleMenu(event)" class="tb-btn text-slate-400 hover:text-slate-700 font-medium text-[11px] shrink-0 flex items-center" aria-haspopup="menu" aria-expanded="false">
+            <svg class="w-3.5 h-3.5" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M160,36A92.08,92.08,0,0,0,79,84.36,68,68,0,1,0,72,220h88a92,92,0,0,0,0-184Zm0,160H72a44,44,0,0,1-1.81-88A91.86,91.86,0,0,0,68,128a12,12,0,0,0,24,0,68,68,0,1,1,68,68Z"/></svg><i class="gsync-dot" aria-hidden="true"></i><span>구글 동기화</span>
+          </button>
+          <div id="gsyncMenu" class="tb-menu gsync-menu" role="menu" hidden></div>
+        </div>
         <i class="tb-sep" aria-hidden="true"></i>
         <div class="tb-more">
           <button id="tbMoreBtn" type="button" class="tb-btn text-slate-400 hover:text-slate-700 font-medium text-[11px] shrink-0 flex items-center" onclick="tbToggleMore(event)" aria-haspopup="menu" aria-expanded="false">

@@ -5722,3 +5722,16 @@ body { background: var(--f-page) !important; }
   box-shadow: none !important;
   color: #94a3b8 !important;
 }
+
+/* ---------- 구글 동기화 단추 · 메뉴 ---------- */
+#gsyncBtn { position: relative; }
+#gsyncBtn .gsync-dot { position: absolute; right: 5px; bottom: 5px; width: 6px; height: 6px; border-radius: 999px; box-shadow: 0 0 0 1.5px #fff; display: none; }
+#gsyncBtn[data-state="ok"] .gsync-dot { display: block; background: #34a853; }
+#gsyncBtn[data-state="syncing"] .gsync-dot { display: block; background: #60a5fa; animation: gsyncPulse 1s ease-in-out infinite; }
+#gsyncBtn[data-state="paused"] .gsync-dot,
+#gsyncBtn[data-state="conflict"] .gsync-dot { display: block; background: #f59e0b; }
+#gsyncBtn[data-state="error"] .gsync-dot { display: block; background: #ef4444; }
+@keyframes gsyncPulse { 50% { opacity: .35; } }
+.gsync-menu { min-width: 230px; }
+.gsync-menu .gsync-info { padding: 8px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid #eef2f6; color: #64748b; font-size: 11px; line-height: 16px; white-space: normal; }
+.gsync-menu .gsync-info b { color: #1e293b; font-weight: 600; }
