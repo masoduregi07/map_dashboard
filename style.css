@@ -5732,6 +5732,6 @@ body { background: var(--f-page) !important; }
 #gsyncBtn[data-state="conflict"] .gsync-dot { display: block; background: #f59e0b; }
 #gsyncBtn[data-state="error"] .gsync-dot { display: block; background: #ef4444; }
 @keyframes gsyncPulse { 50% { opacity: .35; } }
-.gsync-menu { min-width: 230px; }
-.gsync-menu .gsync-info { padding: 8px 10px 8px; margin-bottom: 4px; border-bottom: 1px solid #eef2f6; color: #64748b; font-size: 11px; line-height: 16px; white-space: normal; }
+/* 메뉴 폭 = 가장 긴 글자 줄 기준 (고정 최소 폭 없음), 글자 왼쪽은 아래 단추 아이콘(9px)에 맞춤 */
+.gsync-menu .gsync-info { padding: 5px 12px 6px 9px; margin-bottom: 4px; border-bottom: 1px solid #eef2f6; color: #64748b; font-size: 11px; line-height: 16px; white-space: nowrap; }
 .gsync-menu .gsync-info b { color: #1e293b; font-weight: 600; }
