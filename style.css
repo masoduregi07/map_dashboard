@@ -5558,8 +5558,9 @@ body { background: var(--f-page) !important; }
 
 /* 탭 사이 구분선 · 탭 추가 단추 */
 #mainDashboardContainer .dashboard-tab-divider { align-self: flex-end !important; height: 14px !important; margin-bottom: 5px !important; background: #cbd3de !important; }
-#mainDashboardContainer .dashboard-tab-add-wrap { align-self: flex-end !important; margin-bottom: 0px !important; display: flex; align-items: center; }
-#mainDashboardContainer .dashboard-tab-add-divider { align-self: flex-end !important; margin-bottom: 5px !important; }
+/* 탭 줄은 위 2px를 비우고 시작 → 탭 추가 묶음만 띠 전체 높이 기준 가운데로 1px 올림 */
+#mainDashboardContainer .dashboard-tabbar > .dashboard-tab-add-wrap { align-self: center !important; height: 24px !important; margin-bottom: 0px !important; position: relative; top: -1px; display: flex; align-items: center !important; }
+#mainDashboardContainer .dashboard-tab-add-divider { align-self: center !important; margin-top: 0 !important; margin-bottom: 0 !important; }
 #mainDashboardContainer .dashboard-tab-add-button { width: 24px !important; height: 24px !important; display: grid !important; place-items: center; }
 
 /* ---------- 작업 완료 제목: 같은 탭 모양 ---------- */
@@ -5636,8 +5637,6 @@ body { background: var(--f-page) !important; }
 /* ---------- 띠 오른쪽 기능 단추 ---------- */
 #mainDashboardContainer .dashboard-head-row .dashboard-action-groups,
 #doneCard .dashboard-complete-actions {
-  position: relative;
-  top: 3px;
   display: flex !important;
   align-items: center !important;
   align-self: center !important;
