@@ -4181,6 +4181,12 @@
           const cEl = document.getElementById(f.coord); if (cEl) { cEl.value = v; fieldHintClear(cEl); }
           const t = COORD_AUTO_TARGETS.find(x => x.modal === key); if (t) await t.convert();
         }
+        // 시트용 한 줄 복사: 기존 '시트용 복사'와 같은 열 (LCode ⇥ 주소 ⇥ 이름 ⇥ 일정 ⇥ 메모)
+        const addr = (document.getElementById(f.addr)?.value || '').replace(/[\t\r\n]/g, ' ').trim();
+        const row = [r.lCode || '', addr].join('\t');   // 이름 · 일정 · 메모 칸은 빈칸으로 덮어쓰지 않게 뒤쪽 빈 열은 넣지 않음
+        let copied = false;
+        try { await navigator.clipboard.writeText(row); copied = true; } catch (e2) { try { appCalFallbackCopy(row); copied = true; } catch (e3) {} }
+        if (!miss.length) { showToast(`인식 완료 · 시트용 한 줄 ${copied ? '복사됨' : '복사 실패'} · ${r.lCode}${addr ? ' · ' + addr : ''}`); return; }
         showToast(miss.length ? `${miss.join(' · ')} 인식 실패 · 나머지만 채움. (캡처 ${window.__ocrLast?.size || ''})` : `인식 완료 · ${r.lCode} · ${r.lat}, ${r.lng}`);
       } catch (err) {
         console.error('OCR error:', err); showToast(err.message || '글자 인식 실패.');
