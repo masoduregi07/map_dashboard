@@ -4105,3 +4105,74 @@
     }
     // 새로고침 전 상태 그대로: 붙어 있었으면 아래에, 미니창이었으면 같은 자리에
     if (calWinState().open) { if (calWinState().docked) calDockBuild(); else calWinBuild(); }
+
+    /* ---------- 캡처 붙여넣기 → 글자 인식: MDDS 상태 표시줄에서 LCode · 위도 · 경도 추출 ----------
+       Win+Shift+S로 상태 표시줄(또는 화면 전체)을 캡처 → 대시보드에서 Ctrl+V
+       리스트 추가 / 정보 수정 창이 열려 있으면 그 창에, 아니면 리스트 추가 창을 열어 채움 → 좌표로 주소 자동 변환 */
+    const OCR_SRC = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    let ocrWorkerP = null;
+    function ocrLoadScript() {
+      if (window.Tesseract) return Promise.resolve();
+      return new Promise((ok, no) => { const s = document.createElement('script'); s.src = OCR_SRC; s.onload = ok; s.onerror = () => no(new Error('글자 인식 모듈을 불러오지 못함.')); document.head.appendChild(s); });
+    }
+    function ocrWorker() {
+      if (!ocrWorkerP) ocrWorkerP = ocrLoadScript().then(() => Tesseract.createWorker('eng')).catch(e => { ocrWorkerP = null; throw e; });
+      return ocrWorkerP;
+    }
+    // 글자가 작으므로 3배 확대 + 흑백 대비 강화. cropBottom: 아래쪽 띠만 잘라 먼저 읽음 (화면 전체 캡처 대비)
+    function ocrPrepare(img, cropBottom) {
+      const sh = cropBottom ? Math.min(img.height, cropBottom) : img.height, sy = img.height - sh, k = 3;
+      const c = document.createElement('canvas'); c.width = img.width * k; c.height = sh * k;
+      const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, sy, img.width, sh, 0, 0, c.width, c.height);
+      const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) { const y = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114, v = y < 150 ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+      g.putImageData(d, 0, 0); return c;
+    }
+    function ocrParse(text) {
+      const t = String(text || '').replace(/[，､]/g, ',').replace(/(\d)\s*[.,·]\s*(?=\d{4,})/g, '$1.');
+      const out = {};
+      const lng = t.match(/(?<![\d.])(12[4-9]|13[0-2])\.\d{4,}/); if (lng) out.lng = lng[0];
+      const lat = t.match(/(?<![\d.])3[3-9]\.\d{4,}/); if (lat) out.lat = lat[0];
+      let lc = t.match(/L\s*C\s*[o0O]\s*d\s*e\s*[:;.]?\s*([\d][\d ]{7,14}\d)/i);
+      let digits = lc ? lc[1].replace(/\D/g, '') : '';
+      if (!/^\d{9,10}$/.test(digits)) { const m = t.match(/(?<![\d.])\d{3} \d{3} \d{3,4}(?![\d.])/); digits = m ? m[0].replace(/\D/g, '') : ''; }
+      if (/^\d{9,10}$/.test(digits)) out.lCode = `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
+      return out;
+    }
+    async function ocrReadImage(blob) {
+      const img = await createImageBitmap(blob);
+      const w = await ocrWorker();
+      const read = async c => ocrParse((await w.recognize(c)).data.text);
+      let r = img.height > 120 ? await read(ocrPrepare(img, 60)) : {};
+      if (!(r.lat && r.lng && r.lCode)) { const r2 = await read(ocrPrepare(img)); r = { ...r2, ...r }; }
+      return r;
+    }
+    const OCR_TARGETS = { textModal: { lc: 'singleLCode', coord: 'singleCoordinate', addr: 'singleAddress' }, infoEditModal: { lc: 'modalLCodeInput', coord: 'modalCoordinateInput', addr: 'modalAddressInput' } };
+    let ocrBusy = false;
+    document.addEventListener('paste', async e => {
+      if (e.defaultPrevented || ocrBusy) return;
+      const cd = e.clipboardData; if (!cd || (cd.getData('text/plain') || '').trim()) return;
+      const item = [...cd.items].find(i => i.kind === 'file' && /^image\//.test(i.type)); if (!item) return;
+      const blob = item.getAsFile(); if (!blob) return;
+      e.preventDefault();
+      ocrBusy = true;
+      showToast(window.Tesseract ? '캡처 글자 인식 중…' : '글자 인식 모듈 불러오는 중… (처음 1회)');
+      try {
+        const r = await ocrReadImage(blob);
+        if (!r.lCode && !(r.lat && r.lng)) { showToast('LCode · 위도 · 경도를 못 찾음. 상태 표시줄이 보이게 캡처하기.'); return; }
+        let key = Object.keys(OCR_TARGETS).find(k => { const m = document.getElementById(k); return m && !m.classList.contains('hidden'); });
+        if (!key) { openTextInputModal(false); key = 'textModal'; }
+        const f = OCR_TARGETS[key];
+        const lcEl = document.getElementById(f.lc);
+        if (r.lCode && lcEl) { lcEl.value = r.lCode; fieldHintClear(lcEl); lcEl.dispatchEvent(new Event('input', { bubbles: true })); }
+        const miss = [!r.lCode && 'LCode', !(r.lat && r.lng) && '좌표'].filter(Boolean);
+        if (r.lat && r.lng) {
+          const v = `${r.lat}, ${r.lng}`; coordAutoLastText = v;
+          const cEl = document.getElementById(f.coord); if (cEl) { cEl.value = v; fieldHintClear(cEl); }
+          const t = COORD_AUTO_TARGETS.find(x => x.modal === key); if (t) await t.convert();
+        }
+        showToast(miss.length ? `${miss.join(' · ')} 인식 실패 · 나머지만 채움.` : `인식 완료 · ${r.lCode} · ${r.lat}, ${r.lng}`);
+      } catch (err) {
+        console.error('OCR error:', err); showToast(err.message || '글자 인식 실패.');
+      } finally { ocrBusy = false; }
+    });
