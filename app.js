@@ -3911,6 +3911,22 @@
       setInterval(() => { if (document.visibilityState === 'visible') gsyncReconcile(false); }, 60000);
     })();
 
+    // 자동 재연결: 로그인(1시간)이 5분 안에 끝나거나 이미 끝났으면, 대시보드를 클릭하는 순간 조용히 다시 받음
+    // (브라우저는 클릭 없이 연 로그인 팝업을 막으므로 클릭 때 실행 · 구글에 로그인돼 있으면 팝업이 바로 닫힘)
+    let gsyncRenewing = false, gsyncRenewAt = 0;
+    function gsyncNeedsRenew() { const s = gsyncState(); return !!(s.email && (!s.token || !s.exp || Date.now() > s.exp - 5 * 60000)); }
+    document.addEventListener('click', e => {
+      if (gsyncRenewing || !gsyncNeedsRenew() || e.target.closest('.gsync-wrap')) return;
+      if (!(window.google && google.accounts && google.accounts.oauth2)) { gsyncLoadGis().catch(() => {}); return; }   // 스크립트가 아직 없으면 이번 클릭에는 불러오기만
+      if (Date.now() - gsyncRenewAt < 2 * 60000) return;   // 실패했거나 막 시도했으면 2분 쉼
+      gsyncRenewing = true; gsyncRenewAt = Date.now();
+      gsyncRequestToken('none')
+        .then(() => { gsyncErr = ''; return gsyncReconcile(false); })
+        .catch(() => { if (!gsyncTokenOk()) gsyncSetStatus('paused'); })   // 구글 로그아웃 등 → '다시 연결' 단추로
+        .finally(() => { gsyncRenewing = false; });
+    }, true);
+    if (gsyncLinked()) gsyncLoadGis().catch(() => {});   // 클릭 순간 바로 팝업을 열 수 있게 미리 불러옴
+
     // ===== 청약 캘린더 미니창: 시트 창처럼 대시보드 위에 띄우는 작은 창 =====
     // - 루틴 바 캘린더 단추: 미니창 열기/닫기 (전체 화면 캘린더일 때는 대시보드로 돌아감)
     // - 창 머리줄: 끌어 이동 · 가장자리 끌어 크기 조절 · 투명도 · 전체 화면 · 접기 · 닫기
