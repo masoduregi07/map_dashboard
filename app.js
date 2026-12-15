@@ -4119,32 +4119,42 @@
       if (!ocrWorkerP) ocrWorkerP = ocrLoadScript().then(() => Tesseract.createWorker('eng')).catch(e => { ocrWorkerP = null; throw e; });
       return ocrWorkerP;
     }
-    // 글자가 작으므로 3배 확대 + 흑백 대비 강화. cropBottom: 아래쪽 띠만 잘라 먼저 읽음 (화면 전체 캡처 대비)
-    function ocrPrepare(img, cropBottom) {
-      const sh = cropBottom ? Math.min(img.height, cropBottom) : img.height, sy = img.height - sh, k = 3;
+    // 글자가 작으므로 확대 + 흑백 대비 강화. crop: 아래쪽 띠만 잘라 읽음 (화면 전체 캡처 대비) · th: 흑백 기준 (null이면 회색조 유지)
+    function ocrPrepare(img, crop, th = 150, k = 3) {
+      const sh = crop ? Math.min(img.height, crop) : img.height, sy = img.height - sh;
       const c = document.createElement('canvas'); c.width = img.width * k; c.height = sh * k;
       const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, sy, img.width, sh, 0, 0, c.width, c.height);
       const d = g.getImageData(0, 0, c.width, c.height), p = d.data;
-      for (let i = 0; i < p.length; i += 4) { const y = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114, v = y < 150 ? 0 : 255; p[i] = p[i + 1] = p[i + 2] = v; }
+      for (let i = 0; i < p.length; i += 4) { const y = p[i] * .299 + p[i + 1] * .587 + p[i + 2] * .114, v = th == null ? y : (y < th ? 0 : 255); p[i] = p[i + 1] = p[i + 2] = v; }
       g.putImageData(d, 0, 0); return c;
     }
     function ocrParse(text) {
-      const t = String(text || '').replace(/[，､]/g, ',').replace(/(\d)\s*[.,·]\s*(?=\d{4,})/g, '$1.');
+      // 숫자 사이의 잘못 읽은 구두점(35,.31 · 126 .93)을 마침표 하나로
+      const t = String(text || '').replace(/[，､]/g, ',').replace(/(\d)\s*[.,·]+\s*(?=\d)/g, '$1.');
       const out = {};
-      const lng = t.match(/(?<![\d.])(12[4-9]|13[0-2])\.\d{4,}/); if (lng) out.lng = lng[0];
-      const lat = t.match(/(?<![\d.])3[3-9]\.\d{4,}/); if (lat) out.lat = lat[0];
-      let lc = t.match(/L\s*C\s*[o0O]\s*d\s*e\s*[:;.]?\s*([\d][\d ]{7,14}\d)/i);
+      const fix = (m, n) => m.includes('.') ? m : m.slice(0, n) + '.' + m.slice(n);   // 마침표가 빠진 경우 (1290254148 → 129.0254148)
+      const lng = t.match(/(?<![\d.])(12[4-9]|13[0-2])\.\d{4,}/) || t.match(/(?<![\d.])(12[4-9]|13[0-2])\d{6,8}(?![\d.])/); if (lng) out.lng = fix(lng[0], 3);
+      const lat = t.match(/(?<![\d.])3[3-9]\.\d{4,}/) || t.match(/(?<![\d.])3[3-9]\d{6,8}(?![\d.])/); if (lat) out.lat = fix(lat[0], 2);
+      const lc = t.match(/L\s*C\s*[o0O]\s*d\s*e\s*[:;.]?\s*([\d][\d ]{7,14}\d)/i);
       let digits = lc ? lc[1].replace(/\D/g, '') : '';
       if (!/^\d{9,10}$/.test(digits)) { const m = t.match(/(?<![\d.])\d{3} \d{3} \d{3,4}(?![\d.])/); digits = m ? m[0].replace(/\D/g, '') : ''; }
       if (/^\d{9,10}$/.test(digits)) out.lCode = `${digits.slice(0, 3)} ${digits.slice(3, 6)} ${digits.slice(6)}`;
       return out;
     }
+    // 여러 방식(자르기 · 흑백 기준 · 배율)으로 차례로 읽어 셋 다 찾으면 멈춤. 먼저 찾은 값 우선
+    const OCR_PASSES = [[60, 150, 3], [0, 150, 3], [60, null, 3], [0, 110, 4], [0, 190, 2], [0, null, 2]];
     async function ocrReadImage(blob) {
       const img = await createImageBitmap(blob);
       const w = await ocrWorker();
-      const read = async c => ocrParse((await w.recognize(c)).data.text);
-      let r = img.height > 120 ? await read(ocrPrepare(img, 60)) : {};
-      if (!(r.lat && r.lng && r.lCode)) { const r2 = await read(ocrPrepare(img)); r = { ...r2, ...r }; }
+      let r = {}; const texts = [];
+      for (const [crop, th, k] of OCR_PASSES) {
+        if (crop && img.height <= 120) continue;
+        const text = (await w.recognize(ocrPrepare(img, crop, th, k))).data.text; texts.push(text);
+        r = { ...ocrParse(text), ...r };
+        if (r.lat && r.lng && r.lCode) break;
+      }
+      window.__ocrLast = { size: `${img.width}x${img.height}`, texts, result: r };
+      if (!(r.lat && r.lng && r.lCode)) console.warn('OCR 일부 실패', window.__ocrLast);
       return r;
     }
     const OCR_TARGETS = { textModal: { lc: 'singleLCode', coord: 'singleCoordinate', addr: 'singleAddress' }, infoEditModal: { lc: 'modalLCodeInput', coord: 'modalCoordinateInput', addr: 'modalAddressInput' } };
@@ -4171,7 +4181,7 @@
           const cEl = document.getElementById(f.coord); if (cEl) { cEl.value = v; fieldHintClear(cEl); }
           const t = COORD_AUTO_TARGETS.find(x => x.modal === key); if (t) await t.convert();
         }
-        showToast(miss.length ? `${miss.join(' · ')} 인식 실패 · 나머지만 채움.` : `인식 완료 · ${r.lCode} · ${r.lat}, ${r.lng}`);
+        showToast(miss.length ? `${miss.join(' · ')} 인식 실패 · 나머지만 채움. (캡처 ${window.__ocrLast?.size || ''})` : `인식 완료 · ${r.lCode} · ${r.lat}, ${r.lng}`);
       } catch (err) {
         console.error('OCR error:', err); showToast(err.message || '글자 인식 실패.');
       } finally { ocrBusy = false; }
