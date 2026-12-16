@@ -1008,7 +1008,62 @@
       if (id !== 'memoInput' || memoPage === 'main') return localStorage.getItem(MEMO_BOXES[id].key) || '';
       return memoTabCurrent().text || '';
     }
+    /* 되돌리기: 저장될 때마다 바로 전 글을 쌓아 둠 (메모마다 따로 100단계, 새로고침하면 비워짐). 이어서 친 글자는 한 단계로 묶음 */
+    const memoHist = new Map(); let memoTyping = false, memoUndoing = false;
+    function memoHistOf(id) { const k = id === 'memoInput' ? memoPage : '*pinned'; if (!memoHist.has(k)) memoHist.set(k, { undo: [], redo: [] }); return memoHist.get(k); }
+    function memoRecord(id, text) {
+      if (memoUndoing) return;
+      const prev = memoReadText(id); if (prev === text) return;
+      const h = memoHistOf(id), last = h.undo[h.undo.length - 1], now = Date.now();
+      const joined = memoTyping && last && last.typing && !h.redo.length && now - last.t < 800 && prev.split('\n').length === text.split('\n').length;
+      if (joined) last.t = now; else { h.undo.push({ text: prev, t: now, typing: memoTyping }); if (h.undo.length > 100) h.undo.shift(); }
+      h.redo = [];
+    }
+    function memoUndo(id, redo) {
+      const el = document.getElementById(id), h = memoHistOf(id), step = (redo ? h.redo : h.undo).pop(); if (!step) return;
+      const now = memoReadText(id), to = step.text; (redo ? h.undo : h.redo).push({ text: now, t: 0 });
+      memoUndoing = true; try { memoWriteText(id, to); } finally { memoUndoing = false; }
+      const model = memoLoadModel(id); memoRender(id, model);
+      // 바뀐 곳의 끝으로 커서를 옮김
+      let p = 0; while (p < to.length && p < now.length && to[p] === now[p]) p++;
+      let e = 0; while (e < to.length - p && e < now.length - p && to[to.length - 1 - e] === now[now.length - 1 - e]) e++;
+      const before = to.slice(0, to.length - e).split('\n'); let li = before.length - 1, k = before[li].length;
+      const raw = to.split('\n')[li] || ''; k = Math.max(0, k - (model[li].head ? raw.length - model[li].text.length : raw.startsWith('\\#') ? 1 : 0));
+      if (el.isContentEditable) {
+        if (!el.querySelector('.memo-line')) el.innerHTML = '<div class="memo-line"><br></div>';
+        if (memoImgOf(model[li]) && li < model.length - 1) memoSetCaret(el, li + 1, 0); else memoSetCaret(el, li, k);
+      }
+      const line = el.querySelectorAll(':scope > .memo-line')[li]; if (line) line.scrollIntoView({ block: 'nearest' });
+    }
+    function memoUndoKey(e) {   // Ctrl+Z 되돌리기(-1) · Ctrl+Y / Ctrl+Shift+Z 다시 하기(1). 한글 입력 상태에서도 되게 자판 위치로 판단
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return 0;
+      return e.code === 'KeyZ' ? (e.shiftKey ? 1 : -1) : e.code === 'KeyY' && !e.shiftKey ? 1 : 0;
+    }
+    // 커서가 없어도 메모를 쓰던 중이면(메모 창이 떠 있거나 마지막으로 메모를 눌렀으면) 붙여넣기 · 되돌리기를 메모로 보냄
+    let memoLast = null;
+    function memoTarget() {
+      const a = document.activeElement; if (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))) return null;
+      if (document.querySelector('.ui-dialog, .inl-confirm, .memo-img-view')) return null;
+      const dr = document.getElementById('memoDrawer'), docked = dr.classList.contains('is-docked');
+      if (!docked && dr.classList.contains('translate-x-full')) return null;
+      return memoLast || (!docked && !isMemoPinned ? 'memoInput' : null);
+    }
+    document.addEventListener('mousedown', e => {
+      const t = e.target; if (!(t instanceof Element) || t.closest('.inl-confirm, .ui-dialog, .memo-img-view, #memoTabMenu')) return;
+      const box = t.closest('#memoInput, #memoPinnedInput'); memoLast = box ? box.id : t.closest('#memoDrawer') ? 'memoInput' : null;
+    }, true);
+    document.addEventListener('paste', e => {
+      const id = memoTarget(), cd = e.clipboardData; if (!id || !cd || (cd.getData('text/plain') || '').trim()) return;
+      const files = memoPasteImages(cd); if (!files.length) return;
+      e.preventDefault(); memoImgInsert(id, files, null);
+    }, true);
+    document.addEventListener('keydown', e => {
+      const d = memoUndoKey(e), id = d && memoTarget(); if (!id) return;
+      e.preventDefault(); memoUndo(id, d > 0);
+    });
+    function memoPasteImages(cd) { return [...cd.items].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean); }
     function memoWriteText(id, text) {
+      memoRecord(id, text);
       if (id !== 'memoInput' || memoPage === 'main') return storeSet(MEMO_BOXES[id].key, text);
       const a = memoTabs(); let t = a.find(x => x.id === memoPage);
       if (!t) { if (!text) return true; t = { id: memoPage, name: '복구된 메모' }; a.push(t); }   // 다른 창에서 지운 메모를 여기서 쓰고 있었으면 되살림
@@ -1202,7 +1257,8 @@
         const m = !l.head && l.text.match(/^#[ \u00a0]/);
         if (m) { l.head = true; l.text = l.text.slice(m[0].length); if (caret && caret.li === i) caret.k = Math.max(0, caret.k - m[0].length); }
       });
-      memoSaveModel(id, model); memoRender(id, model);
+      memoTyping = true; try { memoSaveModel(id, model); } finally { memoTyping = false; }
+      memoRender(id, model);
       if (caret && el.isContentEditable) memoSetCaret(el, caret.li, caret.k);
       memoSyncFormatBar();
     }
@@ -1264,7 +1320,7 @@
         e.preventDefault();
         const cd = e.clipboardData;
         if (cd && !cd.getData('text/plain').trim()) {   // 글자가 없고 이미지만 있으면 이미지로 넣기 (시트 복사처럼 둘 다 있으면 글자)
-          const files = [...cd.items].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
+          const files = memoPasteImages(cd);
           if (files.length) { memoImgInsert(id, files, memoGetCaret(el)); return; }
         }
         const txt = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
@@ -1276,8 +1332,11 @@
         rows[0].text = before + rows[0].text; const last = rows[rows.length - 1]; const lastLen = last.text.length; last.text += after;
         model.splice(c.li, 1, ...rows); memoSaveModel(id, model); memoRender(id, model); memoSetCaret(el, c.li + rows.length - 1, lastLen);
       });
+      el.addEventListener('beforeinput', e => { if (e.inputType === 'historyUndo' || e.inputType === 'historyRedo') { e.preventDefault(); memoUndo(id, e.inputType === 'historyRedo'); } });
       el.addEventListener('keydown', e => {
-        if (memoComposing || e.isComposing || e.keyCode === 229) return;
+        if (memoComposing || e.isComposing) return;
+        const hist = memoUndoKey(e); if (hist) { e.preventDefault(); e.stopPropagation(); memoUndo(id, hist > 0); return; }
+        if (e.keyCode === 229) return;
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); el.blur(); return; }
         const sel = window.getSelection(); if (!sel.isCollapsed) return;
         const c = memoGetCaret(el); if (!c) return;
