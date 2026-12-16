@@ -284,7 +284,7 @@
       <div class="flex items-center gap-2.5">
         <svg class="w-5 h-5 text-indigo-600 shrink-0" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,55.51l-32-32a12,12,0,0,0-17,0l-96,96A12,12,0,0,0,84,128v32a12,12,0,0,0,12,12h32a12,12,0,0,0,8.49-3.51l96-96A12,12,0,0,0,232.49,55.51ZM192,49l15,15L196,75,181,60Zm-69,99H108V133l56-56,15,15Zm105-7.43V208a20,20,0,0,1-20,20H48a20,20,0,0,1-20-20V48A20,20,0,0,1,48,28h67.43a12,12,0,0,1,0,24H52V204H204V140.57a12,12,0,0,1,24,0Z"/></svg>
         <div class="flex items-center gap-2">
-          <h3 class="font-bold text-slate-800 text-sm tracking-tight leading-none">작업 참고 메모</h3>
+          <h3 id="memoTitle" class="font-bold text-slate-800 text-sm tracking-tight leading-none">작업 메모</h3>
           <span id="memoSaveStatus" class="text-[10px] text-emerald-600 font-semibold opacity-0 transition-opacity flex items-center gap-0.5 leading-none">
             <svg class="w-3 h-3" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>
             자동 저장됨
@@ -305,6 +305,9 @@
         <button onclick="toggleMemoDrawer()" class="memo-head-btn text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 transition flex items-center justify-center" aria-label="메모 창 닫기"><svg class="ph-ico ph-x" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button>
       </div>
     </div>
+
+    <!-- 메모 북마크: 떠 있는 창은 왼쪽 바깥, 붙인 창 · 좁은 화면은 머리글 아래 -->
+    <div id="memoTabs"></div>
 
     <!-- 메모 본문 -->
     <div class="p-4 flex-1 flex flex-col relative bg-slate-50/30 memo-body">

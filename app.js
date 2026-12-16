@@ -558,6 +558,7 @@
 
       if (isMemoPinned) {
         body.classList.add('memo-pinned');
+        memoTabsRender();
         overlay.classList.add('hidden');
         drawer.classList.remove('translate-x-full');
         pinBtn.classList.add('bg-indigo-50', 'text-indigo-600', 'border', 'border-indigo-100');
@@ -782,7 +783,7 @@
     const memoImgPut = (id, blob) => memoImgIdb('readwrite', st => st.put({ id, blob, at: Date.now() }));
     function memoImgRefs() {   // 두 메모에서 쓰는 이미지 ID
       const ids = new Set();
-      Object.values(MEMO_BOXES).forEach(b => String(localStorage.getItem(b.key) || '').split('\n').forEach(t => { const m = t.match(MEMO_IMG_RE); if (m) ids.add(m[1]); }));
+      [...Object.values(MEMO_BOXES).map(b => localStorage.getItem(b.key)), ...memoTabs().map(t => t.text)].forEach(x => String(x || '').split('\n').forEach(t => { const m = t.match(MEMO_IMG_RE); if (m) ids.add(m[1]); }));
       return ids;
     }
     function memoImgFill(box) {
@@ -820,7 +821,7 @@
     }
     async function memoImgInsert(id, files, caret) {
       const imgs = files.filter(f => /^image\//.test(f.type)); if (!imgs.length) { showToast('이미지 파일만 넣을 수 있음.'); return; }
-      const lines = []; let bad = 0, full = false;
+      const lines = [], page = memoPage; let bad = 0, full = false;
       for (const f of imgs) {
         let r; try { r = await memoImgShrink(f); } catch (e) { bad++; continue; }
         const key = Date.now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
@@ -829,6 +830,7 @@
         lines.push({ head: false, text: `![img:${key}:${r.w}x${r.h}]` });
       }
       if (lines.length) {
+        if (id === 'memoInput' && page !== memoPage) memoTabSelect(page);   // 줄이는 사이 다른 북마크로 옮겼으면 원래 메모에 넣음
         const el = document.getElementById(id), editing = el.isContentEditable, model = editing ? memoSerialize(el) : memoLoadModel(id);
         const c = (editing && memoGetCaret(el)) || caret || { li: model.length - 1, k: 1e9 };
         const li = Math.max(0, Math.min(c.li, model.length - 1)), cur = model[li];
@@ -927,6 +929,134 @@
     }
     setTimeout(memoImgClean, 8000);
 
+    /* ===== 메모 북마크: 메모 여러 장 =====
+       - 첫 메모(main)의 글은 예전 그대로 custom_dashboard_memo, 추가한 메모의 글 · 이름 · 순서 · 색은 MEMO_TABS_KEY에 저장
+       - 지금 보고 있는 북마크(MEMO_PAGE_KEY)는 기기마다 따로 */
+    const MEMO_TABS_KEY = 'custom_dashboard_memo_tabs_v1', MEMO_PAGE_KEY = 'dashboard_memo_page';
+    const MEMO_TAB_COLORS = { indigo: '#6366f1', green: '#10b981', amber: '#f59e0b', red: '#ef4444', sky: '#0ea5e9' };
+    let memoPage = localStorage.getItem(MEMO_PAGE_KEY) || 'main';
+    function memoTabs() {
+      let a = []; try { a = JSON.parse(localStorage.getItem(MEMO_TABS_KEY) || '[]'); } catch (e) {}
+      a = (Array.isArray(a) ? a : []).filter(t => t && typeof t.id === 'string' && t.id);
+      if (!a.some(t => t.id === 'main')) a.unshift({ id: 'main', name: '작업 메모' });
+      return a;
+    }
+    function memoTabsSave(tabs) { return storeSet(MEMO_TABS_KEY, JSON.stringify(tabs)); }
+    function memoTabCurrent() { const a = memoTabs(); return a.find(t => t.id === memoPage) || a.find(t => t.id === 'main'); }
+    function memoReadText(id) {
+      if (id !== 'memoInput' || memoPage === 'main') return localStorage.getItem(MEMO_BOXES[id].key) || '';
+      return memoTabCurrent().text || '';
+    }
+    function memoWriteText(id, text) {
+      if (id !== 'memoInput' || memoPage === 'main') return storeSet(MEMO_BOXES[id].key, text);
+      const a = memoTabs(); let t = a.find(x => x.id === memoPage);
+      if (!t) { if (!text) return true; t = { id: memoPage, name: '복구된 메모' }; a.push(t); }   // 다른 창에서 지운 메모를 여기서 쓰고 있었으면 되살림
+      if ((t.text || '') === text) return true;
+      t.text = text; return memoTabsSave(a);
+    }
+    function memoTabSelect(id) {
+      if (id !== memoPage) {
+        memoStopEdit('memoInput');   // 지금 메모를 먼저 저장
+        memoPage = id; try { localStorage.setItem(MEMO_PAGE_KEY, id); } catch (e) {}
+        memoRender('memoInput'); document.getElementById('memoInput').scrollTop = 0;
+      }
+      memoTabsMark();
+    }
+    function memoTabsMark() {
+      document.querySelectorAll('#memoTabs .memo-tab').forEach(b => { const on = b.dataset.id === memoPage; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+      const h = document.getElementById('memoTitle'); if (h) h.textContent = memoTabCurrent().name;
+    }
+    function memoTabsRender() {
+      const box = document.getElementById('memoTabs'); if (!box) return;
+      const a = memoTabs(); if (!a.some(t => t.id === memoPage)) { memoPage = 'main'; memoRender('memoInput'); }
+      box.innerHTML = `<div class="memo-tabs-list" role="tablist" aria-label="메모 북마크">${a.map(t => `<button type="button" role="tab" class="memo-tab" data-id="${memoEsc(t.id)}"${MEMO_TAB_COLORS[t.color] ? ` style="--tab-color:${MEMO_TAB_COLORS[t.color]}"` : ''}><span>${memoEsc(t.name)}</span></button>`).join('')}</div>`
+        + '<button type="button" class="memo-tab-add" aria-label="메모 북마크 추가"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M228,128a12,12,0,0,1-12,12H140v76a12,12,0,0,1-24,0V140H40a12,12,0,0,1,0-24h76V40a12,12,0,0,1,24,0v76h76A12,12,0,0,1,228,128Z"/></svg></button>';
+      memoTabsMark();
+      const dr = document.getElementById('memoDrawer');
+      if (!dr.classList.contains('is-docked')) document.body.style.setProperty('--memo-tabs-w', box.offsetWidth + 'px');   // 창을 고정하면 북마크 폭만큼 더 비켜 줌
+    }
+    function memoTabAdd() {
+      const a = memoTabs(), names = new Set(a.map(t => t.name)); let n = 2; while (names.has('메모 ' + n)) n++;
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      a.push({ id, name: '메모 ' + n, text: '' }); if (!memoTabsSave(a)) return;
+      memoTabsRender(); memoTabSelect(id); memoTabRename(id);
+    }
+    function memoTabRename(id) {
+      const b = document.querySelector(`#memoTabs .memo-tab[data-id="${id}"]`), t = memoTabs().find(x => x.id === id); if (!b || !t) return;
+      const inp = document.createElement('input'); inp.className = 'memo-tab-input'; inp.maxLength = 20; inp.value = t.name; inp.setAttribute('aria-label', '북마크 이름');
+      const fit = () => { inp.style.width = '0px'; inp.style.width = Math.max(40, inp.scrollWidth + 2) + 'px'; };
+      let done = false;
+      const finish = save => {
+        if (done) return; done = true;
+        const name = inp.value.trim();
+        if (save && name && name !== t.name) { const a = memoTabs(), x = a.find(y => y.id === id); if (x) { x.name = name; memoTabsSave(a); } }
+        memoTabsRender();
+      };
+      inp.addEventListener('input', fit); inp.addEventListener('blur', () => finish(true));
+      inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
+      b.replaceWith(inp); fit(); inp.focus(); inp.select(); inp.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+    async function memoTabDelete(id) {
+      const a = memoTabs(), i = a.findIndex(t => t.id === id); if (i < 0 || id === 'main') return;
+      const has = id === memoPage ? memoStringify(memoSerialize(document.getElementById('memoInput'))) : a[i].text;
+      if (has && !await uiConfirm(`'${a[i].name}' 메모를 삭제?\n안에 적은 글과 이미지도 함께 지워지고 되돌릴 수 없음.`, { title: '메모 북마크 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      if (id === memoPage) memoTabSelect((a[i - 1] || a[i + 1]).id);
+      memoTabsSave(memoTabs().filter(t => t.id !== id)); memoTabsRender(); showToast('메모 북마크 삭제됨');
+    }
+    function memoTabMenuClose() { const m = document.getElementById('memoTabMenu'); if (m) m.remove(); }
+    function memoTabMenu(id, x, y) {
+      memoTabMenuClose(); const t = memoTabs().find(k => k.id === id); if (!t) return;
+      const m = document.createElement('div'); m.id = 'memoTabMenu'; m.setAttribute('role', 'menu');
+      m.innerHTML = `<div class="memo-tab-colors">${['', ...Object.keys(MEMO_TAB_COLORS)].map(c => `<button type="button" data-color="${c}" class="${(t.color || '') === c ? 'is-on' : ''}" style="background:${MEMO_TAB_COLORS[c] || '#fff'}" aria-label="${{ '': '색 없음', indigo: '남색', green: '초록', amber: '주황', red: '빨강', sky: '하늘' }[c]}"></button>`).join('')}</div>`
+        + '<button type="button" role="menuitem" data-act="rename">이름 변경</button>' + (id === 'main' ? '' : '<button type="button" role="menuitem" data-act="del" class="is-danger">삭제</button>');
+      document.body.appendChild(m);
+      m.style.left = Math.max(4, Math.min(x, innerWidth - m.offsetWidth - 4)) + 'px'; m.style.top = Math.max(4, Math.min(y, innerHeight - m.offsetHeight - 4)) + 'px';
+      m.addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b) return; memoTabMenuClose();
+        if (b.dataset.act === 'rename') memoTabRename(id);
+        else if (b.dataset.act === 'del') memoTabDelete(id);
+        else { const a = memoTabs(), k = a.find(z => z.id === id); if (k) { k.color = b.dataset.color; memoTabsSave(a); memoTabsRender(); } }
+      });
+    }
+    function memoTabsSetup() {
+      const box = document.getElementById('memoTabs'); if (!box) return;
+      if (!box.dataset.ready) {
+        box.dataset.ready = '1'; let dragged = false;
+        box.addEventListener('click', e => {
+          if (dragged) return;
+          if (e.target.closest('.memo-tab-add')) { memoTabAdd(); return; }
+          const b = e.target.closest('.memo-tab'); if (b) memoTabSelect(b.dataset.id);
+        });
+        box.addEventListener('dblclick', e => { const b = e.target.closest('.memo-tab'); if (b) memoTabRename(b.dataset.id); });
+        box.addEventListener('contextmenu', e => { const b = e.target.closest('.memo-tab'); if (!b) return; e.preventDefault(); e.stopPropagation(); memoTabMenu(b.dataset.id, e.clientX, e.clientY); });
+        // 끌어서 순서 변경
+        box.addEventListener('mousedown', e => {
+          dragged = false; const b = e.target.closest('.memo-tab'); if (!b || e.button !== 0) return;
+          const sx = e.clientX, sy = e.clientY;
+          const mv = ev => {
+            if (!dragged) { if (Math.hypot(ev.clientX - sx, ev.clientY - sy) < 6) return; dragged = true; b.classList.add('is-drag'); }
+            ev.preventDefault();
+            const over = [...box.querySelectorAll('.memo-tab')].find(o => { const q = o.getBoundingClientRect(); return o !== b && (flat() ? ev.clientX >= q.left && ev.clientX <= q.right : ev.clientY >= q.top && ev.clientY <= q.bottom); });
+            if (!over) return;
+            const q = over.getBoundingClientRect(), after = flat() ? ev.clientX > q.left + q.width / 2 : ev.clientY > q.top + q.height / 2;
+            over[after ? 'after' : 'before'](b);
+          };
+          const flat = () => getComputedStyle(box).flexDirection === 'row';
+          const up = () => {
+            document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up);
+            if (!dragged) return; b.classList.remove('is-drag');
+            const order = [...box.querySelectorAll('.memo-tab')].map(o => o.dataset.id), a = memoTabs();
+            memoTabsSave(a.sort((p, q) => order.indexOf(p.id) - order.indexOf(q.id)));
+          };
+          document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up);
+        });
+        document.addEventListener('mousedown', e => { if (!e.target.closest('#memoTabMenu')) memoTabMenuClose(); }, true);
+        document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.getElementById('memoTabMenu')) { e.stopPropagation(); memoTabMenuClose(); } }, true);
+        window.addEventListener('storage', e => { if (e.key === MEMO_TABS_KEY && !box.querySelector('.memo-tab-input')) { memoTabsRender(); refreshMemoViews(); } });
+      }
+      memoTabsRender();
+    }
+
     function memoLCodeMap() {
       const map = new Map();
       (tabsData || []).forEach(t => (t.tasks || []).forEach(x => { const k = String(x.lCode || '').replace(/\D/g, ''); if (k.length >= 10 && !map.has(k)) map.set(k, x.houseNm); }));
@@ -942,9 +1072,9 @@
       return out;
     }
     function memoStringify(model) { return model.map(l => l.head ? '# ' + l.text : (l.text.startsWith('#') ? '\\' + l.text : l.text)).join('\n').replace(/\n+$/, ''); }
-    function memoLoadModel(id) { return memoParse(localStorage.getItem(MEMO_BOXES[id].key) || '', !!MEMO_BOXES[id].headings); }
+    function memoLoadModel(id) { return memoParse(memoReadText(id), !!MEMO_BOXES[id].headings); }
     function memoSaveModel(id, model) {
-      try { storeSet(MEMO_BOXES[id].key, memoStringify(model)); } catch (e) {}
+      try { memoWriteText(id, memoStringify(model)); } catch (e) {}
       const st = document.getElementById('memoSaveStatus');
       if (st) { st.classList.remove('opacity-0'); clearTimeout(memoTimer); memoTimer = setTimeout(() => st.classList.add('opacity-0'), 1500); }
     }
@@ -1122,15 +1252,16 @@
     function memoFinishAll() { Object.keys(MEMO_BOXES).forEach(memoStopEdit); }
 
     function loadMemo() {
+      memoTabsSetup();
       Object.keys(MEMO_BOXES).forEach(id => { setupMemoBox(id); memoRender(id); });
       memoSyncFormatBar();
     }
 
     async function clearMemo() {
-      if (await uiConfirm('메모 내용을 모두 삭제? 고정 메모는 남음.', { title: '메모 지우기', okLabel: '삭제', tone: 'danger' })) {
+      if (await uiConfirm(`'${memoTabCurrent().name}' 내용을 모두 삭제?\n고정 메모와 다른 북마크는 남음.`, { title: '메모 지우기', okLabel: '삭제', tone: 'danger' })) {
         const editor = document.getElementById('memoInput');
         if (editor) editor.innerHTML = '';
-        localStorage.removeItem('custom_dashboard_memo');
+        memoWriteText('memoInput', '');
         const ed = document.getElementById('memoInput'); if (ed) { ed.contentEditable = 'false'; ed.classList.remove('memo-editing'); }
         renderMemoView('memoInput');
         showToast('메모 삭제됨');
@@ -2995,7 +3126,7 @@
     /* ===== 데이터 백업 · 복원 ===== */
     const BACKUP_APP_ID = 'custom_dashboard_cheongyak';
     const BACKUP_LAST_KEY = 'dashboard_last_backup_at';
-    const BACKUP_KEYS = ['cheongyak_calendar_deleted_v1','dashboard_group_folds_v1','dashboard_dock_v1','custom_dashboard_tabs_v3','custom_dashboard_routines','custom_dashboard_memo','custom_dashboard_memo_pinned','custom_dashboard_memo_folds','dashboard_clipboard_v1','dashboard_clip_bridge_on','dashboard_coord_hist','cheongyak_checked_2026_09_v5_global','cheongyak_moved_2026_09_v1','applicationCalendarExpandedDays','cheongyak_calendar_months_v1','cheongyak_calendar_kb_v1','cheongyak_calendar_r114_v1','cheongyak_calendar_src_filter','cheongyak_calendar_last_import_src'];
+    const BACKUP_KEYS = ['cheongyak_calendar_deleted_v1','dashboard_group_folds_v1','dashboard_dock_v1','custom_dashboard_tabs_v3','custom_dashboard_routines','custom_dashboard_memo','custom_dashboard_memo_pinned','custom_dashboard_memo_tabs_v1','custom_dashboard_memo_folds','dashboard_clipboard_v1','dashboard_clip_bridge_on','dashboard_coord_hist','cheongyak_checked_2026_09_v5_global','cheongyak_moved_2026_09_v1','applicationCalendarExpandedDays','cheongyak_calendar_months_v1','cheongyak_calendar_kb_v1','cheongyak_calendar_r114_v1','cheongyak_calendar_src_filter','cheongyak_calendar_last_import_src'];
     function backupParse(k){try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}}
     function backupSummaryData(){
       const tabsRaw=backupParse('custom_dashboard_tabs_v3');const tabs=Array.isArray(tabsRaw)?tabsRaw:((tabsRaw&&tabsRaw.tabs)||[]);
@@ -3004,8 +3135,8 @@
       const months=Object.keys(backupParse('cheongyak_calendar_months_v1')||{}).length;
       const kb=((backupParse('cheongyak_calendar_kb_v1')||{}).items||[]).length;
       const r114=((backupParse('cheongyak_calendar_r114_v1')||{}).items||[]).length;
-      const memo=(localStorage.getItem('custom_dashboard_memo')||'').length;
-      return [['대시보드 작업',`${Array.isArray(tabs)?tabs.length:0}개 탭 · ${taskN}건`],['캘린더 확인 체크',`${checked}건`],['가져온 청약홈 데이터',`${months}개월`],['KB부동산 · 부동산114 데이터',`${kb}건 · ${r114}건`],['루틴 · 메모',memo?'있음':'메모 없음']];
+      const memo=memoTabs().length>1||(localStorage.getItem('custom_dashboard_memo')||'').length;
+      return [['대시보드 작업',`${Array.isArray(tabs)?tabs.length:0}개 탭 · ${taskN}건`],['캘린더 확인 체크',`${checked}건`],['가져온 청약홈 데이터',`${months}개월`],['KB부동산 · 부동산114 데이터',`${kb}건 · ${r114}건`],['루틴 · 메모',memo?`메모 ${memoTabs().length}장`:'메모 없음']];
     }
     function backupAgoText(iso){if(!iso)return '백업 기록 없음.';const d=Math.floor((Date.now()-new Date(iso).getTime())/86400000);const t=new Date(iso);const ds=`${t.getFullYear()}.${String(t.getMonth()+1).padStart(2,'0')}.${String(t.getDate()).padStart(2,'0')} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;return `마지막 백업: ${ds} (${d<=0?'오늘':d+'일 전'})`}
     function openBackupModal(){const ul=document.getElementById('backupSummary');ul.innerHTML=backupSummaryData().map(([k,v])=>`<li><span>${k}</span><b>${v}</b></li>`).join('');document.getElementById('backupLast').textContent=backupAgoText(localStorage.getItem(BACKUP_LAST_KEY));document.getElementById('backupModal').classList.remove('hidden')}
@@ -4028,15 +4159,18 @@
       if (!payload || payload.app !== BACKUP_APP_ID || !payload.data) throw new Error('이 대시보드의 데이터가 아님');
       // 백업 복원과 같은 방식: 실패하면 원래대로 되돌림
       const snapshot = {}; BACKUP_KEYS.forEach(k => { snapshot[k] = localStorage.getItem(k); });
+      // 새로고침 안 한 다른 기기(메모 북마크가 없던 버전)가 올린 데이터면 이 기기의 북마크를 지키고, 다음 동기화 때 다시 올림
+      const keepTabs = snapshot[MEMO_TABS_KEY] !== null && !Object.prototype.hasOwnProperty.call(payload.data, MEMO_TABS_KEY);
       try {
         BACKUP_KEYS.forEach(k => localStorage.removeItem(k));
         BACKUP_KEYS.forEach(k => { if (Object.prototype.hasOwnProperty.call(payload.data, k)) localStorage.setItem(k, String(payload.data[k])); });
+        if (keepTabs) localStorage.setItem(MEMO_TABS_KEY, snapshot[MEMO_TABS_KEY]);
       } catch (e) {
         BACKUP_KEYS.forEach(k => localStorage.removeItem(k));
         BACKUP_KEYS.forEach(k => { if (snapshot[k] !== null) { try { localStorage.setItem(k, snapshot[k]); } catch (e2) {} } });
         throw new Error('저장 공간 부족으로 드라이브 데이터를 넣지 못함');
       }
-      gsyncSave({ lastHash: gsyncHash(gsyncPayload()), lastSyncAt: new Date().toISOString() });
+      gsyncSave({ lastHash: keepTabs ? remoteHash : gsyncHash(gsyncPayload()), lastSyncAt: new Date().toISOString() });
       try { sessionStorage.setItem('gsync_pulled', '1'); } catch (e) {}
       location.reload();
     }
