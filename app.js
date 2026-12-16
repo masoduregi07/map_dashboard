@@ -1280,7 +1280,7 @@
         hasNoMap: hasNoMap,
         isWaiting: isWaiting,
         customUrl: customUrl,
-        isDone: isTargetDoneForAdd
+        isDone: isTargetDoneForAdd && !isWaiting
       };
 
       const existingData = getTasks();
@@ -1302,7 +1302,7 @@
       document.getElementById('modalCoordinateInput').value = currentCoordinate || '';
       document.getElementById('modalUrlInput').value = currentUrl || '';
       document.getElementById('modalNoMapCheck').checked = (hasNoMap === 'true' || hasNoMap === true);
-      { const wc = document.getElementById('modalWaitCheck'); if (wc) wc.checked = !!(getTasks().find(t => t.id === id) || {}).isWaiting; }
+      { const wc = document.getElementById('modalWaitCheck'); if (wc) { const t = getTasks().find(t => t.id === id) || {}; wc.checked = !!t.isWaiting && !t.isDone; } }
 
       const catSelect = document.getElementById('modalCategorySelect');
       if (catSelect) {
@@ -1445,7 +1445,7 @@
         item.coordinate = newCoordinate;
         item.customUrl = newUrl;
         item.hasNoMap = newHasNoMap;
-        item.isWaiting = newIsWaiting;
+        item.isWaiting = newIsWaiting; if (newIsWaiting) item.isDone = false;
         if (item.category !== newCategory || targetTabId !== activeTabId) item.group = '';   // 출처나 탭이 바뀌면 소그룹에서 빠짐
         item.category = newCategory;
 
@@ -1476,6 +1476,7 @@
       const item = data.find(d => d.id === id);
       if (item) {
         item.isDone = !item.isDone;
+        item.isWaiting = false;   // 완료했다가 되돌리면 작업 리스트로
         saveTasks(data);
         renderList();
         showToast(item.isDone ? '완료 목록으로 이동됨' : '진행 중 목록으로 복원됨');
@@ -2013,13 +2014,13 @@
                  ondragover="handleDragOver(event)"
                  ondragleave="handleDragLeave(event)"
                  ondrop="handleDrop(event, '${item.id}')"
-                 class="dash-row${isDoneSection ? ' is-done' : ''}${item.isWaiting ? ' is-waiting' : ''}">
+                 class="dash-row${isDoneSection ? ' is-done' : ''}">
               ${lcodeHtml}
               <div class="dash-name">${nameHtml}${actionsHtml}</div>
               <div class="dash-sched">${schedHtml}</div>
               <div class="dash-slot">${linkMark}</div>
               <div class="dash-slot">${noInfoHtml}</div>
-              <div class="dash-slot">${addrHtml}</div>${item.isWaiting ? '\n              <span class="dash-wait" aria-label="작업 대기"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,75.64V40a20,20,0,0,0-20-20H76A20,20,0,0,0,56,40V76a20.1,20.1,0,0,0,8,16l49.33,37L64,166a20.1,20.1,0,0,0-8,16v34a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V180.36a20.08,20.08,0,0,0-7.93-16L142.81,128l49.26-36.4A20.08,20.08,0,0,0,200,75.64ZM176,212H80V184l48-36,48,35.47Zm0-138.38-48,35.47L80,73V44h96Z"/></svg>작업 대기</span>' : ''}
+              <div class="dash-slot">${addrHtml}</div>
             </div>
           `;
         });
@@ -2987,7 +2988,7 @@
       const showRows = () => {
         const n = selectedItemIds.size, cnt = n > 1 ? `${n}개` : '', sel = selItems();
         const canGroup = sel.some(i => !i.isDone), hasG = sel.some(i => !i.isDone && sgName(i));
-        const allWait = sel.length > 0 && sel.every(i => i.isWaiting);
+        const allWait = sel.length > 0 && sel.every(i => i.isWaiting && !i.isDone);
         menu.innerHTML = btn('sheet', IC.sheet, '시트 복사', cnt) + btn('names', IC.names, '이름 복사', cnt)
           + SEP + btn('wait', IC.wait, allWait ? '작업 대기 해제' : '작업 대기 표시', cnt)
           + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '')
@@ -3089,8 +3090,8 @@
     function toggleWaitingSelected() {
       const data = getTasks(), sel = data.filter(i => selectedItemIds.has(i.id));
       if (!sel.length) return;
-      const on = !sel.every(i => i.isWaiting);
-      sel.forEach(i => { i.isWaiting = on; });
+      const on = !sel.every(i => i.isWaiting && !i.isDone);
+      sel.forEach(i => { i.isWaiting = on; if (on) i.isDone = false; });   // 완료 항목도 작업 대기 영역으로 옮김
       saveTasks(data); renderList();
       showToast(`${sel.length > 1 ? sel.length + '개 ' : ''}작업 대기 ${on ? '표시' : '해제'}.`);
     }
@@ -4212,3 +4213,38 @@
         console.error('OCR error:', err); showToast(err.message || '글자 인식 실패.');
       } finally { ocrBusy = false; }
     });
+
+    /* ---------- 작업 대기 높이 조절: 탭 줄(위쪽 경계)을 위아래로 끌기 · 두 번 누르면 원래대로 ----------
+       h: 작업 대기 높이 · done: 작업 완료 판을 내용보다 작게 줄였을 때만 그 높이 (그 안에서 스크롤) */
+    const WAITSIZE_KEY = 'dashboard_waitsize_v1', WAIT_MIN = 90;
+    function waitSizeLoad() { try { return JSON.parse(localStorage.getItem(WAITSIZE_KEY)) || {}; } catch (e) { return {}; } }
+    function waitSizeApply(s) {
+      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'); if (!sec || !done) return;
+      sec.style.cssText = s.h ? `flex:0 0 ${s.h}px;min-height:0;max-height:none` : '';
+      done.style.cssText = s.h && s.done ? `flex:1 1 ${s.done}px;min-height:0;max-height:none;overflow-y:auto` : '';
+    }
+    (function waitSizeInit() {
+      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'); if (!sec || !done) return;
+      const grip = document.createElement('div');
+      grip.className = 'wait-grip'; grip.title = '끌어서 높이 조절 · 두 번 누르면 원래대로'; grip.innerHTML = '<i></i>';
+      sec.prepend(grip);
+      grip.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return; e.preventDefault();
+        const z = calUiZoom(), sy = e.clientY, h0 = sec.getBoundingClientRect().height / z, d0 = done.getBoundingClientRect().height / z, total = h0 + d0;
+        const top0 = done.scrollTop; done.style.cssText = 'flex:0 0 auto;max-height:none'; const need = done.getBoundingClientRect().height / z;   // 완료 목록이 다 보이는 데 필요한 높이
+        waitSizeApply(waitSizeLoad()); done.scrollTop = top0;
+        let cur = null;
+        try { grip.setPointerCapture(e.pointerId); } catch (err) {}
+        grip.classList.add('is-on');
+        const mv = ev => {
+          if (cur === null && Math.abs(ev.clientY - sy) < 3) return;
+          const h = Math.round(Math.max(WAIT_MIN, Math.min(total - WAIT_MIN, h0 - (ev.clientY - sy) / z))), d = Math.round(total - h);
+          cur = { h }; if (d < need - 1) cur.done = d;
+          waitSizeApply(cur);
+        };
+        const up = () => { grip.classList.remove('is-on'); ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => grip.removeEventListener(t, i ? up : mv)); if (cur) { try { localStorage.setItem(WAITSIZE_KEY, JSON.stringify(cur)); } catch (err) {} } };
+        grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      });
+      grip.addEventListener('dblclick', () => { try { localStorage.removeItem(WAITSIZE_KEY); } catch (e) {} waitSizeApply({}); });
+      waitSizeApply(waitSizeLoad());
+    })();
