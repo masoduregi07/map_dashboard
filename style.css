@@ -5771,7 +5771,7 @@ body { background: var(--f-page) !important; }
 
 /* 메모 이미지: 창 너비에 맞춰 줄이고, 누르면 크게 보기 */
 #memoDrawer .memo-img { padding: 4px 0; line-height: 0; user-select: none; }
-#memoDrawer .memo-img-box { position: relative; display: inline-block; max-width: 100%; border-radius: 6px; overflow: hidden; background: #f1f5f9; box-shadow: 0 0 0 1px #e2e8f0; cursor: zoom-in; }
+#memoDrawer .memo-img-box { position: relative; display: inline-block; max-width: 100%; border-radius: 6px; overflow: hidden; background: #f1f5f9; box-shadow: 0 0 0 1px #e2e8f0; cursor: grab; }
 #memoDrawer .memo-img-box img { display: block; width: 100%; height: 100%; }
 #memoDrawer .memo-img-box img[hidden] { display: none; }
 #memoDrawer .memo-img-box.is-missing { min-width: min(100%, 190px); min-height: 40px; cursor: default; }
@@ -5790,7 +5790,8 @@ body { background: var(--f-page) !important; }
 #memoTabs .memo-tabs-list { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
 #memoTabs .memo-tabs-list::-webkit-scrollbar { display: none; }
 #memoTabs .memo-tab, #memoTabs .memo-tab-add, #memoTabs .memo-tab-input { flex: none; box-sizing: border-box; height: 30px; border: 1px solid #cbd5e1; border-right: 0; border-radius: 7px 0 0 7px; background: #f1f5f9; color: #475569; font-size: 12px; font-weight: 500; line-height: 1; white-space: nowrap; }
-#memoTitle { max-width: 170px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
+#memoSaveStatus { white-space: nowrap; }
+#memoTitle { max-width: 130px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 18px; }
 #memoTabs .memo-tab { max-width: 130px; padding: 0 9px; box-shadow: inset 3px 0 0 var(--tab-color, transparent); user-select: none; }
 #memoTabs .memo-tab span { display: block; overflow: hidden; text-overflow: ellipsis; line-height: 16px; }
 #memoTabs .memo-tab:hover, #memoTabs .memo-tab-add:hover { background: #fff; color: #1e293b; }
@@ -5833,3 +5834,12 @@ body { background: var(--f-page) !important; }
 .ui-dialog.is-card .ui-dialog-msg { margin: 0 0 14px; color: #64748b; }
 .ui-dialog.is-card .ui-dialog-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ui-dialog.is-card .ui-dialog-btns button { height: 30px; }
+
+/* 메모 이미지 옮기기: 따라오는 그림 + 글줄 사이에 맞는 파란 선 */
+.memo-img-ghost { position: fixed; z-index: 10010; overflow: hidden; border-radius: 6px; opacity: 0.6; pointer-events: none; box-shadow: 0 0 0 2px #2563eb, 0 12px 28px -6px rgba(15, 23, 42, 0.35); }
+.memo-img-ghost img { display: block; width: 100%; height: 100%; }
+.memo-img-bar { position: fixed; z-index: 10011; height: 2px; border-radius: 1px; background: #2563eb; pointer-events: none; }
+.memo-img-bar::before { content: ""; position: absolute; left: -4px; top: -3px; width: 8px; height: 8px; box-sizing: border-box; border: 2px solid #2563eb; border-radius: 50%; background: #fff; }
+.memo-img-bar[hidden] { display: none; }
+#memoDrawer .memo-img.is-moving { opacity: 0.3; }
+body.memo-img-moving, body.memo-img-moving * { cursor: grabbing !important; user-select: none !important; }

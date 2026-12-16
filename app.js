@@ -871,6 +871,62 @@
       const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
       v.addEventListener('mousedown', e => e.preventDefault()); v.addEventListener('click', close); document.addEventListener('keydown', key, true);
     }
+    // 이미지 옮기기: 그림이 마우스를 따라오고, 놓일 자리는 글줄 사이에 맞춰 파란 선으로 표시
+    function memoImgDrag(id, line, e) {
+      const el = document.getElementById(id), box = line.querySelector('.memo-img-box'), r0 = box.getBoundingClientRect();
+      const sx = e.clientX, sy = e.clientY; let x = sx, y = sy, ghost = null, bar = null, to = -1, raf = 0;
+      const lines = () => [...el.querySelectorAll(':scope > .memo-line')];
+      const aim = () => {   // 마우스와 가장 가까운 줄 사이. to = 이 번호의 줄 앞에 넣음
+        const all = lines(), er = el.getBoundingClientRect(), from = all.indexOf(line); let best = null, last = null;
+        const cy = y - sy + r0.top + r0.height / 2, py = Math.abs(cy - y) < 40 ? cy : y;   // 작은 그림은 그림 중심, 큰 그림은 마우스 위치 기준
+        all.forEach((d, i) => { const q = d.getBoundingClientRect(); if (!q.height) return; const g = Math.abs(q.top - py); if (!best || g < best.g) best = { g, i, at: q.top }; last = { i: all.length, at: q.bottom }; });
+        if (last && Math.abs(last.at - py) < best.g) best = last;
+        to = best.i;
+        const inside = best.at >= er.top - 2 && best.at <= er.bottom + 2, same = to === from || to === from + 1;
+        bar.hidden = !inside || same || x < er.left - 40 || x > er.right + 40;   // 선이 안 보이는 곳에 놓으면 제자리
+        const cs = getComputedStyle(el);
+        bar.style.left = er.left + parseFloat(cs.paddingLeft) + 'px'; bar.style.width = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) + 'px'; bar.style.top = best.at - 1 + 'px';
+        ghost.style.transform = `translate(${x - sx}px, ${y - sy}px)`;
+      };
+      const tick = () => {   // 위 · 아래 끝에 가까우면 자동 스크롤
+        const er = el.getBoundingClientRect(), v = y < er.top + 28 ? y - er.top - 28 : y > er.bottom - 28 ? y - er.bottom + 28 : 0;
+        if (v) { const b = el.scrollTop; el.scrollTop += Math.max(-12, Math.min(12, v / 3)); if (el.scrollTop !== b) aim(); }
+        raf = requestAnimationFrame(tick);
+      };
+      const move = ev => {
+        x = ev.clientX; y = ev.clientY;
+        if (!ghost) {
+          if (Math.hypot(x - sx, y - sy) < 5) return;
+          ghost = box.cloneNode(true); ghost.className = 'memo-img-ghost'; ghost.querySelector('button').remove();
+          ghost.style.cssText = `left:${r0.left}px;top:${r0.top}px;width:${r0.width}px;height:${r0.height}px`;
+          bar = document.createElement('div'); bar.className = 'memo-img-bar';
+          document.body.append(ghost, bar); document.body.classList.add('memo-img-moving'); line.classList.add('is-moving'); raf = requestAnimationFrame(tick);
+        }
+        ev.preventDefault(); aim();
+      };
+      const end = drop => {
+        document.removeEventListener('mousemove', move); document.removeEventListener('mouseup', up); document.removeEventListener('keydown', key, true); window.removeEventListener('blur', cancel);
+        if (!ghost) return;
+        cancelAnimationFrame(raf); ghost.remove(); bar.remove(); document.body.classList.remove('memo-img-moving'); line.classList.remove('is-moving');
+        if (drop && !bar.hidden) memoImgMove(id, lines().indexOf(line), to);
+      };
+      const up = () => { const moved = !!ghost; end(true); if (!moved) memoImgView(line); };
+      const cancel = () => end(false);
+      const key = ev => { if (ev.key === 'Escape' && ghost) { ev.preventDefault(); ev.stopPropagation(); cancel(); } };
+      document.addEventListener('mousemove', move); document.addEventListener('mouseup', up); document.addEventListener('keydown', key, true); window.addEventListener('blur', cancel);
+    }
+    function memoImgMove(id, from, to) {
+      if (from < 0 || to < 0 || to === from || to === from + 1) return;
+      const el = document.getElementById(id), c = el.isContentEditable ? memoGetCaret(el) : null, top = el.scrollTop, model = memoSerialize(el);
+      const [img] = model.splice(from, 1), at = to > from ? to - 1 : to;
+      model.splice(at, 0, img);
+      if (memoImgOf(model[model.length - 1])) model.push({ head: false, text: '' });
+      for (let i = at - 1; i >= 0 && MEMO_BOXES[id].headings; i--) if (model[i].head) {   // 접힌 제목 아래에 놓으면 펼쳐서 보여 줌
+        const f = memoFolds(); if (f.delete(model[i].text.trim())) storeSet(MEMO_FOLD_KEY, JSON.stringify([...f])); break;
+      }
+      memoSaveModel(id, model); memoRender(id, model); el.scrollTop = top;
+      if (c) { let li = c.li > from ? c.li - 1 : c.li; if (li >= at) li++; memoSetCaret(el, li, c.k); }
+    }
     // 머리글의 이미지 단추: 편집 중이던 커서 자리, 아니면 작업 메모 맨 끝에 넣음
     function memoImgPick() {
       const id = Object.keys(MEMO_BOXES).find(k => document.getElementById(k).isContentEditable) || 'memoInput';
@@ -1181,9 +1237,9 @@
         const chev = e.target.closest('.memo-chev, .memo-fold-count');
         if (chev) { e.preventDefault(); memoToggleFold(id, chev.closest('.memo-head').dataset.title); return; }
         const im = e.target.closest('.memo-img');
-        if (im && e.target.closest('.memo-img-box')) {   // 이미지: 누르면 크게 보기 · ✕는 삭제
+        if (im && e.target.closest('.memo-img-box')) {   // 이미지: 누르면 크게 보기 · 끌면 옮기기 · ✕는 삭제
           e.preventDefault(); if (e.button !== 0) return;
-          if (e.target.closest('.memo-img-del')) memoImgRemove(id, im); else memoImgView(im);
+          if (e.target.closest('.memo-img-del')) memoImgRemove(id, im); else memoImgDrag(id, im, e);
           return;
         }
         if (el.isContentEditable) return;
