@@ -761,6 +761,172 @@
     let memoComposing = false;
     function memoEsc(v) { return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
     function memoFolds() { try { return new Set(JSON.parse(localStorage.getItem(MEMO_FOLD_KEY) || '[]')); } catch (e) { return new Set(); } }
+    /* ===== 메모 이미지 =====
+       - 메모 글에는 '![img:ID:가로x세로]' 한 줄만 저장, 그림 파일은 이 브라우저의 IndexedDB에 보관 (localStorage 용량을 쓰지 않음)
+       - 구글 동기화 중이면 그림마다 드라이브 앱 전용 폴더에 파일 1개(memoimg-ID)로 올리고 받음
+       - 긴 변 1600px로 줄여 저장 */
+    const MEMO_IMG_RE = /^!\[img:([a-z0-9]{6,24}):(\d{1,5})x(\d{1,5})\]$/;
+    const MEMO_IMG_MAX = 1600, MEMO_IMG_KEEP = 30 * 86400000;
+    const memoImgUrls = new Map();   // ID → 화면용 주소 ('' = 이 기기에 없음)
+    let memoImgRemote = null, memoImgSyncing = false;
+    function memoImgOf(l) { return l && !l.head ? String(l.text).match(MEMO_IMG_RE) : null; }
+    function memoImgIdb(mode, fn) {
+      return new Promise((res, rej) => {
+        const r = indexedDB.open('dashboard_memo_img', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('i', { keyPath: 'id' });
+        r.onerror = () => rej(r.error);
+        r.onsuccess = () => { const db = r.result, tx = db.transaction('i', mode), q = fn(tx.objectStore('i')); tx.oncomplete = () => { res(q && q.result); db.close(); }; tx.onerror = tx.onabort = () => { rej(tx.error); db.close(); }; };
+      });
+    }
+    const memoImgGet = id => memoImgIdb('readonly', st => st.get(id));
+    const memoImgPut = (id, blob) => memoImgIdb('readwrite', st => st.put({ id, blob, at: Date.now() }));
+    function memoImgRefs() {   // 두 메모에서 쓰는 이미지 ID
+      const ids = new Set();
+      Object.values(MEMO_BOXES).forEach(b => String(localStorage.getItem(b.key) || '').split('\n').forEach(t => { const m = t.match(MEMO_IMG_RE); if (m) ids.add(m[1]); }));
+      return ids;
+    }
+    function memoImgFill(box) {
+      const id = box.dataset.id, url = memoImgUrls.get(id);
+      if (url) { const im = box.querySelector('img'); im.src = url; im.hidden = false; box.classList.remove('is-missing'); }
+      else if (url === '') box.classList.add('is-missing');
+    }
+    function memoImgHtml(l, hidden) {
+      const [, id, w, h] = memoImgOf(l), url = memoImgUrls.get(id);
+      if (url === undefined) memoImgLoad(id);
+      return `<div class="memo-line memo-img${hidden ? ' is-folded' : ''}" data-img="${l.text}" contenteditable="false"><span class="memo-img-box${url === '' ? ' is-missing' : ''}" data-id="${id}" style="width:${Math.max(24, Math.round(Math.min(w, 280 * w / h)))}px;aspect-ratio:${w}/${h}"><img alt="메모 이미지" decoding="sync" draggable="false"${url ? ` src="${url}"` : ' hidden'}><button type="button" class="memo-img-del" tabindex="-1" aria-label="이미지 삭제"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></svg></button></span></div>`;
+    }
+    const memoImgLoading = new Set();
+    async function memoImgLoad(id) {
+      if (memoImgLoading.has(id)) return; memoImgLoading.add(id);
+      let rec = null; try { rec = await memoImgGet(id); } catch (e) {}
+      memoImgLoading.delete(id);
+      memoImgShow(id, rec && rec.blob);
+    }
+    function memoImgShow(id, blob) {
+      if (!memoImgUrls.get(id)) memoImgUrls.set(id, blob ? URL.createObjectURL(blob) : '');
+      document.querySelectorAll(`.memo-img-box[data-id="${id}"]`).forEach(memoImgFill);
+    }
+    async function memoImgShrink(file) {
+      const url = URL.createObjectURL(file);
+      try {
+        const im = new Image(); im.src = url; await im.decode();
+        const nw = im.naturalWidth, nh = im.naturalHeight; if (!nw || !nh) throw new Error('size');
+        const k = Math.min(1, MEMO_IMG_MAX / Math.max(nw, nh)), w = Math.max(1, Math.round(nw * k)), h = Math.max(1, Math.round(nh * k));
+        if (file.type === 'image/gif' && file.size < 3e6) return { blob: file, w: nw, h: nh };   // 움직이는 그림 유지
+        const cv = document.createElement('canvas'); cv.width = w; cv.height = h; cv.getContext('2d').drawImage(im, 0, 0, w, h);
+        const out = await new Promise(res => cv.toBlob(res, 'image/webp', 0.88)); if (!out) throw new Error('encode');
+        return k === 1 && file.size <= out.size && /^image\/(png|jpeg|webp)$/.test(file.type) ? { blob: file, w, h } : { blob: out, w, h };
+      } finally { URL.revokeObjectURL(url); }
+    }
+    async function memoImgInsert(id, files, caret) {
+      const imgs = files.filter(f => /^image\//.test(f.type)); if (!imgs.length) { showToast('이미지 파일만 넣을 수 있음.'); return; }
+      const lines = []; let bad = 0, full = false;
+      for (const f of imgs) {
+        let r; try { r = await memoImgShrink(f); } catch (e) { bad++; continue; }
+        const key = Date.now().toString(36) + Math.random().toString(36).slice(2, 8).padEnd(6, '0');
+        try { await memoImgPut(key, r.blob); } catch (e) { full = true; break; }
+        memoImgUrls.set(key, URL.createObjectURL(r.blob));
+        lines.push({ head: false, text: `![img:${key}:${r.w}x${r.h}]` });
+      }
+      if (lines.length) {
+        const el = document.getElementById(id), editing = el.isContentEditable, model = editing ? memoSerialize(el) : memoLoadModel(id);
+        const c = (editing && memoGetCaret(el)) || caret || { li: model.length - 1, k: 1e9 };
+        const li = Math.max(0, Math.min(c.li, model.length - 1)), cur = model[li];
+        let rows;
+        if (memoImgOf(cur)) rows = [cur, ...lines];
+        else {
+          const before = { head: cur.head, text: cur.text.slice(0, c.k) }, after = cur.text.slice(c.k);
+          rows = [...(before.text || before.head || li === 0 ? [before] : []), ...lines, ...(after || !model[li + 1] || memoImgOf(model[li + 1]) ? [{ head: false, text: after }] : [])];   // 맨 위에는 글 쓸 빈 줄을 남김
+        }
+        model.splice(li, 1, ...rows);
+        memoSaveModel(id, model); memoRender(id, model);
+        const last = li + rows.lastIndexOf(lines[lines.length - 1]);
+        if (editing) memoSetCaret(el, last + 1, 0);
+        const shown = el.querySelectorAll(':scope > .memo-line')[last]; if (shown) shown.scrollIntoView({ block: 'nearest' });
+      }
+      if (full) uiAlert('이미지 저장 실패 — 브라우저 저장 공간이 부족하거나 저장이 막혀 있음.', { title: '저장 안 됨', tone: 'danger' });
+      else if (bad) showToast(`읽을 수 없는 이미지 ${bad}개는 넣지 못함.`);
+      else showToast(lines.length > 1 ? `이미지 ${lines.length}개 넣음.` : '이미지 넣음.');
+    }
+    async function memoImgRemove(id, line) {
+      const token = line.dataset.img;
+      if (!await uiConfirm('이 이미지를 메모에서 삭제?', { title: '이미지 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      const el = document.getElementById(id), model = el.isContentEditable ? memoSerialize(el) : memoLoadModel(id);
+      const i = model.findIndex(l => l.text === token); if (i < 0) return;
+      model.splice(i, 1); if (!model.length) model.push({ head: false, text: '' });
+      memoSaveModel(id, model); memoRender(id, model); showToast('이미지 삭제됨');
+    }
+    function memoImgView(line) {
+      const box = line.querySelector('.memo-img-box'), url = memoImgUrls.get(box.dataset.id); if (!url) return;
+      const v = document.createElement('div'); v.className = 'memo-img-view'; v.setAttribute('role', 'dialog'); v.setAttribute('aria-label', '이미지 크게 보기');
+      const im = document.createElement('img'); im.src = url; im.alt = '메모 이미지'; v.appendChild(im); document.body.appendChild(v);
+      const close = () => { v.remove(); document.removeEventListener('keydown', key, true); };
+      const key = e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); } };
+      v.addEventListener('mousedown', e => e.preventDefault()); v.addEventListener('click', close); document.addEventListener('keydown', key, true);
+    }
+    // 머리글의 이미지 단추: 편집 중이던 커서 자리, 아니면 작업 메모 맨 끝에 넣음
+    function memoImgPick() {
+      const id = Object.keys(MEMO_BOXES).find(k => document.getElementById(k).isContentEditable) || 'memoInput';
+      const el = document.getElementById(id), caret = el.isContentEditable ? memoGetCaret(el) : null;
+      const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; inp.multiple = true;
+      inp.onchange = () => { if (inp.files.length) memoImgInsert(id, [...inp.files], caret); };
+      inp.click();
+    }
+    // 백업 파일용: 쓰는 이미지만 data 주소로
+    async function memoImgExport() {
+      const out = {};
+      for (const id of memoImgRefs()) {
+        const rec = await memoImgGet(id); if (!rec) continue;
+        out[id] = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error); r.readAsDataURL(rec.blob); });
+      }
+      return out;
+    }
+    async function memoImgImport(images) {
+      for (const [id, url] of Object.entries(images || {})) {
+        if (!/^[a-z0-9]{6,24}$/.test(id) || !/^data:image\/(png|jpeg|webp|gif);base64,/.test(url)) continue;
+        await memoImgPut(id, await (await fetch(url)).blob());
+      }
+    }
+    // 드라이브와 맞추기: 메모 글이 맞춰진 직후 실행. 없는 것만 올리고 받음
+    async function memoImgSync() {
+      if (memoImgSyncing || !gsyncTokenOk()) return;
+      memoImgSyncing = true;
+      try {
+        const refs = memoImgRefs(), have = new Set(await memoImgIdb('readonly', st => st.getAllKeys()));
+        const list = async () => {
+          memoImgRemote = new Map(); let page = '';
+          do {
+            const j = await gsyncApi(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${encodeURIComponent("name contains 'memoimg-' and trashed=false")}&fields=nextPageToken,files(id,name,createdTime)&pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`);
+            (j.files || []).forEach(f => memoImgRemote.set(f.name.replace('memoimg-', ''), f)); page = j.nextPageToken || '';
+          } while (page);
+        };
+        const lacking = [...refs].some(id => !have.has(id));
+        if (!memoImgRemote ? refs.size : lacking) await list();
+        if (!memoImgRemote) return;
+        for (const id of refs) {
+          const f = memoImgRemote.get(id);
+          if (have.has(id) && !f) {
+            const rec = await memoImgGet(id), b = 'memoimg' + Math.random().toString(36).slice(2);
+            const body = new Blob([`--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: 'memoimg-' + id, parents: ['appDataFolder'] })}\r\n--${b}\r\nContent-Type: ${rec.blob.type}\r\n\r\n`, rec.blob, `\r\n--${b}--`]);
+            memoImgRemote.set(id, await gsyncApi('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,createdTime', { method: 'POST', headers: { 'Content-Type': 'multipart/related; boundary=' + b }, body }));
+          } else if (!have.has(id) && f) {
+            const blob = await gsyncApi(`https://www.googleapis.com/drive/v3/files/${f.id}?alt=media`, { blob: true });
+            await memoImgPut(id, blob); memoImgShow(id, blob);
+          }
+        }
+      } catch (e) { gsyncFail(e); }
+      finally { memoImgSyncing = false; }
+    }
+    // 메모에서 빠진 지 오래된 그림 정리 (이 브라우저에서만, 넣은 지 30일 지난 것)
+    async function memoImgClean() {
+      try {
+        const refs = memoImgRefs(), all = await memoImgIdb('readonly', st => st.getAll());
+        const old = all.filter(r => !refs.has(r.id) && Date.now() - r.at > MEMO_IMG_KEEP);
+        if (old.length) await memoImgIdb('readwrite', st => { old.forEach(r => st.delete(r.id)); });
+      } catch (e) {}
+    }
+    setTimeout(memoImgClean, 8000);
+
     function memoLCodeMap() {
       const map = new Map();
       (tabsData || []).forEach(t => (t.tasks || []).forEach(x => { const k = String(x.lCode || '').replace(/\D/g, ''); if (k.length >= 10 && !map.has(k)) map.set(k, x.houseNm); }));
@@ -768,10 +934,12 @@
     }
     // 저장 형식: 제목 줄은 '# ', 글자 그대로 '#'로 시작하는 일반 줄은 '\#'
     function memoParse(text, headings) {
-      return String(text || '').replace(/\r\n?/g, '\n').split('\n').map(l => {
+      const out = String(text || '').replace(/\r\n?/g, '\n').split('\n').map(l => {
         if (headings && /^#\s?/.test(l)) return { head: true, text: l.replace(/^#\s?/, '') };
         return { head: false, text: l.startsWith('\\#') ? l.slice(1) : l };
       });
+      if (memoImgOf(out[out.length - 1])) out.push({ head: false, text: '' });   // 이미지 아래에 글을 쓸 빈 줄
+      return out;
     }
     function memoStringify(model) { return model.map(l => l.head ? '# ' + l.text : (l.text.startsWith('#') ? '\\' + l.text : l.text)).join('\n').replace(/\n+$/, ''); }
     function memoLoadModel(id) { return memoParse(localStorage.getItem(MEMO_BOXES[id].key) || '', !!MEMO_BOXES[id].headings); }
@@ -782,6 +950,7 @@
     }
     // 화면 → 모델
     function memoLineText(div) {
+      if (div.dataset && div.dataset.img) return div.dataset.img;
       let t = ''; const w = document.createTreeWalker(div, NodeFilter.SHOW_TEXT);
       let n; while ((n = w.nextNode())) { if (n.parentElement.closest('[data-label]')) continue; t += n.textContent; }
       return t.replace(/\u00a0/g, ' ').replace(/\n/g, '');
@@ -830,6 +999,7 @@
           hidden = closed;
           return `<div class="memo-line memo-head${closed ? ' is-closed' : ''}" data-head="1" data-title="${memoEsc(l.text.trim())}"><span class="memo-chev" data-label="1" contenteditable="false"></span><span class="memo-text">${l.text ? fmt(l.text) : '<br>'}</span>${closed && n ? `<span class="memo-fold-count" data-label="1" contenteditable="false">${n}줄</span>` : ''}</div>`;
         }
+        if (memoImgOf(l)) return memoImgHtml(l, hidden);
         const hot = cfg.today && l.text.includes(today);
         return `<div class="memo-line${hot ? ' is-today' : ''}${hidden ? ' is-folded' : ''}">${l.text ? fmt(l.text) : '<br>'}</div>`;
       }).join('');
@@ -874,6 +1044,12 @@
       el.addEventListener('mousedown', e => {
         const chev = e.target.closest('.memo-chev, .memo-fold-count');
         if (chev) { e.preventDefault(); memoToggleFold(id, chev.closest('.memo-head').dataset.title); return; }
+        const im = e.target.closest('.memo-img');
+        if (im && e.target.closest('.memo-img-box')) {   // 이미지: 누르면 크게 보기 · ✕는 삭제
+          e.preventDefault(); if (e.button !== 0) return;
+          if (e.target.closest('.memo-img-del')) memoImgRemove(id, im); else memoImgView(im);
+          return;
+        }
         if (el.isContentEditable) return;
         const lc = e.target.closest('.memo-lcode');
         if (lc) { e.preventDefault(); memoCopyLCode(lc); return; }
@@ -885,8 +1061,20 @@
       el.addEventListener('compositionend', () => { memoComposing = false; memoRefresh(id, memoGetCaret(el)); });
       el.addEventListener('input', () => { if (memoComposing) return; memoRefresh(id, memoGetCaret(el)); });
       el.addEventListener('blur', () => { setTimeout(() => { if (document.activeElement !== el) memoStopEdit(id); }, 0); });
+      el.addEventListener('dragover', e => { if ([...(e.dataTransfer ? e.dataTransfer.types : [])].includes('Files')) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+      el.addEventListener('drop', e => {
+        if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+        e.preventDefault(); e.stopPropagation();
+        const line = e.target.closest && e.target.closest('.memo-line'), li = line ? [...el.querySelectorAll(':scope > .memo-line')].indexOf(line) : -1;
+        memoImgInsert(id, [...e.dataTransfer.files], li >= 0 ? { li, k: 1e9 } : null);
+      });
       el.addEventListener('paste', e => {
         e.preventDefault();
+        const cd = e.clipboardData;
+        if (cd && !cd.getData('text/plain').trim()) {   // 글자가 없고 이미지만 있으면 이미지로 넣기 (시트 복사처럼 둘 다 있으면 글자)
+          const files = [...cd.items].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()).filter(Boolean);
+          if (files.length) { memoImgInsert(id, files, memoGetCaret(el)); return; }
+        }
         const txt = (e.clipboardData || window.clipboardData).getData('text/plain').replace(/\r\n?/g, '\n');
         const c = memoGetCaret(el); const model = memoSerialize(el); if (!c) return;
         const sel = window.getSelection(); if (!sel.isCollapsed) { document.execCommand('delete'); return memoPasteAfterDelete(id, txt); }
@@ -911,11 +1099,16 @@
         } else if (e.key === 'Backspace' && c.k === 0 && c.li > 0) {   // 줄 합치기 (제목은 형식 보호)
           e.preventDefault();
           if (cur.head) { cur.head = false; memoSaveModel(id, model); memoRender(id, model); memoSetCaret(el, c.li, 0); return; }
+          if (memoImgOf(model[c.li - 1])) { model.splice(c.li - 1, 1); memoSaveModel(id, model); memoRender(id, model); if (!el.firstChild) el.innerHTML = '<div class="memo-line"><br></div>'; memoSetCaret(el, c.li - 1, 0); return; }
           const prev = model[c.li - 1], pl = prev.text.length; prev.text += cur.text; model.splice(c.li, 1);
           memoSaveModel(id, model); memoRender(id, model); memoSetCaret(el, c.li - 1, pl); memoSyncFormatBar();
         } else if (e.key === 'Delete' && c.k === cur.text.length && c.li < model.length - 1) {
           e.preventDefault();
           const next = model[c.li + 1]; if (next.head && next.text) return;
+          if (memoImgOf(next)) {   // 빈 줄이면 그 줄만, 글이 있으면 다음 이미지를 지움
+            const blank = !cur.text; model.splice(blank ? c.li : c.li + 1, 1);
+            memoSaveModel(id, model); memoRender(id, model); memoSetCaret(el, blank ? c.li + 1 : c.li, blank ? 0 : c.k); return;
+          }
           cur.text += next.text; model.splice(c.li + 1, 1);
           memoSaveModel(id, model); memoRender(id, model); memoSetCaret(el, c.li, c.k);
         }
@@ -2817,15 +3010,16 @@
     function backupAgoText(iso){if(!iso)return '백업 기록 없음.';const d=Math.floor((Date.now()-new Date(iso).getTime())/86400000);const t=new Date(iso);const ds=`${t.getFullYear()}.${String(t.getMonth()+1).padStart(2,'0')}.${String(t.getDate()).padStart(2,'0')} ${String(t.getHours()).padStart(2,'0')}:${String(t.getMinutes()).padStart(2,'0')}`;return `마지막 백업: ${ds} (${d<=0?'오늘':d+'일 전'})`}
     function openBackupModal(){const ul=document.getElementById('backupSummary');ul.innerHTML=backupSummaryData().map(([k,v])=>`<li><span>${k}</span><b>${v}</b></li>`).join('');document.getElementById('backupLast').textContent=backupAgoText(localStorage.getItem(BACKUP_LAST_KEY));document.getElementById('backupModal').classList.remove('hidden')}
     function closeBackupModal(){document.getElementById('backupModal').classList.add('hidden')}
-    function downloadBackup(snapshot){
+    async function downloadBackup(snapshot){
       const fromSnapshot=snapshot&&typeof snapshot==='object'&&!(snapshot instanceof Event);
       const data={};BACKUP_KEYS.forEach(k=>{const v=fromSnapshot?snapshot[k]:localStorage.getItem(k);if(v!==null&&v!==undefined)data[k]=v});
       const now=new Date();const payload={app:BACKUP_APP_ID,version:1,createdAt:now.toISOString(),data};
+      let imgFail=false;try{const images=await memoImgExport();if(Object.keys(images).length)payload.images=images}catch(e){imgFail=true}
       const stamp=`${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}_${String(now.getHours()).padStart(2,'0')}${String(now.getMinutes()).padStart(2,'0')}`;
       const blob=new Blob([JSON.stringify(payload,null,1)],{type:'application/json'});const url=URL.createObjectURL(blob);
       const a=document.createElement('a');a.href=url;a.download=`대시보드_백업_${stamp}.json`;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
       try{storeSet(BACKUP_LAST_KEY,now.toISOString())}catch(e){}
-      document.getElementById('backupLast').textContent=backupAgoText(now.toISOString());showToast('백업 파일 저장.');
+      document.getElementById('backupLast').textContent=backupAgoText(now.toISOString());showToast(imgFail?'백업 파일 저장. 메모 이미지는 넣지 못함.':'백업 파일 저장.');
     }
     function restoreBackupFile(input){
       const file=input.files&&input.files[0];input.value='';if(!file)return;
@@ -2835,6 +3029,7 @@
         if(!payload||payload.app!==BACKUP_APP_ID||!payload.data||typeof payload.data!=='object'){uiAlert('이 대시보드의 백업 파일이 아님.');return}
         const when=payload.createdAt?new Date(payload.createdAt).toLocaleString('ko-KR'):'알 수 없음';
         if(!await uiConfirm(`${when}에 만든 백업으로 복원?\n지금 데이터는 백업 내용으로 바뀌고, 페이지가 새로고침됨.`,{title:'백업 복원',okLabel:'복원'}))return;
+        try{await memoImgImport(payload.images)}catch(e){uiAlert('메모 이미지를 저장할 공간이 부족해 복원하지 않음.\n데이터는 그대로임.',{title:'복원 실패',tone:'danger'});return}
         // 복원 전 현재 데이터를 메모리에 잡아 두고, 중간에 실패하면 전부 되돌림 (반쯤 섞인 상태 방지)
         const snapshot={};BACKUP_KEYS.forEach(k=>{snapshot[k]=localStorage.getItem(k)});
         try{
@@ -3773,7 +3968,7 @@
       const t = gsyncState().token;
       try { if (t && window.google && google.accounts) google.accounts.oauth2.revoke(t, () => {}); } catch (e) {}
       try { localStorage.removeItem(GSYNC_KEY); } catch (e) {}
-      gsyncSetStatus('off'); showToast('구글 동기화 연결 해제.');
+      memoImgRemote = null; gsyncSetStatus('off'); showToast('구글 동기화 연결 해제.');
     }
 
     // ---- 드라이브 API ----
@@ -3781,7 +3976,7 @@
       const r = await fetch(url, Object.assign({}, opts, { headers: Object.assign({ Authorization: 'Bearer ' + gsyncState().token }, opts.headers || {}) }));
       if (r.status === 401) { gsyncSave({ token: '', exp: 0 }); throw Object.assign(new Error('로그인 만료'), { expired: true }); }
       if (!r.ok) throw new Error('드라이브 오류 ' + r.status);
-      return opts.raw ? r.text() : r.json();
+      return opts.blob ? r.blob() : opts.raw ? r.text() : r.json();
     }
     async function gsyncFindFile() {
       const q = encodeURIComponent(`name='${GSYNC_FILE}' and trashed=false`);
@@ -3845,7 +4040,7 @@
       try { sessionStorage.setItem('gsync_pulled', '1'); } catch (e) {}
       location.reload();
     }
-    function gsyncDone(hash) { gsyncSave({ lastHash: hash, lastSyncAt: new Date().toISOString() }); gsyncErr = ''; gsyncSetStatus('ok'); }
+    function gsyncDone(hash) { gsyncSave({ lastHash: hash, lastSyncAt: new Date().toISOString() }); gsyncErr = ''; gsyncSetStatus('ok'); memoImgSync(); }
     function gsyncFail(e) {
       if (e && e.expired) { gsyncSetStatus('paused'); return; }
       gsyncErr = (e && e.message) || '알 수 없는 오류'; gsyncSetStatus('error');
@@ -3910,7 +4105,7 @@
     (function gsyncBoot() {
       if (!gsyncLinked()) { gsyncSetStatus('off'); return; }
       let pulled = false; try { pulled = sessionStorage.getItem('gsync_pulled') === '1'; sessionStorage.removeItem('gsync_pulled'); } catch (e) {}
-      if (pulled) { gsyncSetStatus('ok'); showToast('드라이브의 최신 데이터로 맞춤.'); }
+      if (pulled) { gsyncSetStatus('ok'); showToast('드라이브의 최신 데이터로 맞춤.'); memoImgSync(); }
       else gsyncReconcile(false);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') gsyncReconcile(false); });
       setInterval(() => { if (document.visibilityState === 'visible') gsyncReconcile(false); }, 60000);

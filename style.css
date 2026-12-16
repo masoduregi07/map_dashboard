@@ -5782,3 +5782,18 @@ body { background: var(--f-page) !important; }
 #waitSection .wait-edge.is-gap { z-index: 2; top: -7px; height: 10px; }
 #waitSection .wait-edge.is-top { z-index: 0; top: 23px; height: 8px; }
 #waitSection .wait-edge.is-bottom { z-index: 2; bottom: -5px; height: 10px; }
+
+/* 메모 이미지: 창 너비에 맞춰 줄이고, 누르면 크게 보기 */
+#memoDrawer .memo-img { padding: 4px 0; line-height: 0; user-select: none; }
+#memoDrawer .memo-img-box { position: relative; display: inline-block; max-width: 100%; border-radius: 6px; overflow: hidden; background: #f1f5f9; box-shadow: 0 0 0 1px #e2e8f0; cursor: zoom-in; }
+#memoDrawer .memo-img-box img { display: block; width: 100%; height: 100%; }
+#memoDrawer .memo-img-box img[hidden] { display: none; }
+#memoDrawer .memo-img-box.is-missing { min-width: min(100%, 190px); min-height: 40px; cursor: default; }
+#memoDrawer .memo-img-box.is-missing::after { content: '이 기기에 없는 이미지'; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; color: #64748b; }
+#memoDrawer .memo-img-del { position: absolute; top: 4px; right: 4px; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; border-radius: 6px; background: rgba(15, 23, 42, 0.7); color: #fff; opacity: 0; cursor: pointer; }
+#memoDrawer .memo-img-box:hover .memo-img-del { opacity: 1; }
+#memoDrawer .memo-img-del:hover { background: #dc2626; }
+#memoDrawer .memo-img-del svg { width: 12px; height: 12px; }
+@media (hover: none) { #memoDrawer .memo-img-del { opacity: 1; } }
+.memo-img-view { position: fixed; inset: 0; z-index: 10040; display: flex; align-items: center; justify-content: center; padding: 24px; background: rgba(15, 23, 42, 0.8); cursor: zoom-out; }
+.memo-img-view img { max-width: 100%; max-height: 100%; border-radius: 8px; background: #fff; }
