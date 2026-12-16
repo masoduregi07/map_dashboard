@@ -4214,37 +4214,47 @@
       } finally { ocrBusy = false; }
     });
 
-    /* ---------- 작업 대기 높이 조절: 탭 줄(위쪽 경계)을 위아래로 끌기 · 두 번 누르면 원래대로 ----------
-       h: 작업 대기 높이 · done: 작업 완료 판을 내용보다 작게 줄였을 때만 그 높이 (그 안에서 스크롤) */
+    /* ---------- 작업 대기 높이 조절: 판의 위 · 아래 모서리를 창처럼 끌기 · 모서리를 두 번 누르면 원래대로 ----------
+       위 모서리: 작업 완료와의 경계 이동 (보드 전체 높이는 그대로) · 아래 모서리: 보드를 아래로 늘이고 줄임
+       h: 작업 대기 높이 · done: 작업 완료 판을 내용보다 작게 줄였을 때만 그 높이 (그 안에서 스크롤) · board: 보드 최소 높이 */
     const WAITSIZE_KEY = 'dashboard_waitsize_v1', WAIT_MIN = 90;
     function waitSizeLoad() { try { return JSON.parse(localStorage.getItem(WAITSIZE_KEY)) || {}; } catch (e) { return {}; } }
     function waitSizeApply(s) {
-      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'); if (!sec || !done) return;
+      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'), card = document.getElementById('doneCard'); if (!sec || !done || !card) return;
       sec.style.cssText = s.h ? `flex:0 0 ${s.h}px;min-height:0;max-height:none` : '';
       done.style.cssText = s.h && s.done ? `flex:1 1 ${s.done}px;min-height:0;max-height:none;overflow-y:auto` : '';
+      card.style.minHeight = s.h && s.board ? s.board + 'px' : '';
     }
     (function waitSizeInit() {
-      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'); if (!sec || !done) return;
-      const grip = document.createElement('div');
-      grip.className = 'wait-grip'; grip.title = '끌어서 높이 조절 · 두 번 누르면 원래대로'; grip.innerHTML = '<i></i>';
-      sec.prepend(grip);
-      grip.addEventListener('pointerdown', e => {
+      const sec = document.getElementById('waitSection'), done = document.getElementById('doneContainer'), card = document.getElementById('doneCard'); if (!sec || !done || !card) return;
+      const hOf = el => el.getBoundingClientRect().height / calUiZoom();
+      const start = (e, grip, bottom) => {
         if (e.button !== 0) return; e.preventDefault();
-        const z = calUiZoom(), sy = e.clientY, h0 = sec.getBoundingClientRect().height / z, d0 = done.getBoundingClientRect().height / z, total = h0 + d0;
-        const top0 = done.scrollTop; done.style.cssText = 'flex:0 0 auto;max-height:none'; const need = done.getBoundingClientRect().height / z;   // 완료 목록이 다 보이는 데 필요한 높이
-        waitSizeApply(waitSizeLoad()); done.scrollTop = top0;
+        const z = calUiZoom(), sy = e.clientY, saved = waitSizeLoad(), h0 = hOf(sec), d0 = hOf(done), card0 = hOf(card), top0 = done.scrollTop;
+        // 완료 목록이 다 보이는 데 필요한 높이 · 왼쪽 작업 리스트가 차지하는 높이(보드는 이보다 작아질 수 없음)를 잠깐 재고 되돌림
+        const left = card.previousElementSibling, as = left ? left.style.alignSelf : '';
+        done.style.cssText = 'flex:0 0 auto;max-height:none'; const need = hOf(done);
+        let floor = 0; if (left && left.getBoundingClientRect().right <= card.getBoundingClientRect().left + 2) { left.style.alignSelf = 'start'; floor = hOf(left); left.style.alignSelf = as; }
+        waitSizeApply(saved); done.scrollTop = top0;
         let cur = null;
         try { grip.setPointerCapture(e.pointerId); } catch (err) {}
-        grip.classList.add('is-on');
         const mv = ev => {
-          if (cur === null && Math.abs(ev.clientY - sy) < 3) return;
-          const h = Math.round(Math.max(WAIT_MIN, Math.min(total - WAIT_MIN, h0 - (ev.clientY - sy) / z))), d = Math.round(total - h);
-          cur = { h }; if (d < need - 1) cur.done = d;
+          const dy = (ev.clientY - sy) / z; if (cur === null && Math.abs(dy) < 3) return;
+          const grow = bottom ? Math.max(dy, WAIT_MIN - h0, Math.min(0, floor - card0)) : Math.max(WAIT_MIN - h0, Math.min(d0 - WAIT_MIN, -dy));
+          const d = bottom ? d0 : d0 - grow, b = bottom ? card0 + grow : card0;
+          cur = { h: Math.round(h0 + grow) };
+          if (d < need - 1) cur.done = Math.round(d);
+          if (b > floor + 1) cur.board = Math.round(b);
           waitSizeApply(cur);
         };
-        const up = () => { grip.classList.remove('is-on'); ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => grip.removeEventListener(t, i ? up : mv)); if (cur) { try { localStorage.setItem(WAITSIZE_KEY, JSON.stringify(cur)); } catch (err) {} } };
+        const up = () => { ['pointermove', 'pointerup', 'pointercancel'].forEach((t, i) => grip.removeEventListener(t, i ? up : mv)); if (cur) { try { localStorage.setItem(WAITSIZE_KEY, JSON.stringify(cur)); } catch (err) {} } };
         grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); grip.addEventListener('pointercancel', up);
+      };
+      // 위 경계(완료 판 아래 ~ 탭 윗선) · 대기 판 윗선 · 대기 판 아랫선
+      ['is-gap', 'is-top', 'is-bottom'].forEach(k => {
+        const grip = document.createElement('div'); grip.className = 'wait-edge ' + k; sec.append(grip);
+        grip.addEventListener('pointerdown', e => start(e, grip, k === 'is-bottom'));
+        grip.addEventListener('dblclick', () => { try { localStorage.removeItem(WAITSIZE_KEY); } catch (e) {} waitSizeApply({}); });
       });
-      grip.addEventListener('dblclick', () => { try { localStorage.removeItem(WAITSIZE_KEY); } catch (e) {} waitSizeApply({}); });
       waitSizeApply(waitSizeLoad());
     })();

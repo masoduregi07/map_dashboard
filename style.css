@@ -5777,7 +5777,8 @@ body { background: var(--f-page) !important; }
 #waitContainer { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: -1px; padding: 4px var(--dashboard-side-pad, 10px) 10px; background: var(--f-board); border: 1px solid var(--tray-line); border-radius: 0 8px 8px 8px; }
 #waitContainer .wait-empty { height: 100%; min-height: 64px; display: flex; align-items: center; justify-content: center; color: #a3b1c2; font-size: 11px; }
 #waitSection.is-drop #waitContainer { background: #fdf6ea; border-color: #efbd7c; }
-/* 높이 조절 손잡이: 탭 줄 전체 (탭 위 경계 포함) · 가운데 짧은 막대는 마우스를 올리면 진해짐 */
-#waitSection .wait-grip { position: absolute; z-index: 2; left: 0; right: 0; top: -6px; height: 34px; display: grid; place-items: center; cursor: ns-resize; touch-action: none; user-select: none; }
-#waitSection .wait-grip i { width: 40px; height: 3px; border-radius: 2px; background: #b4bfcc; transition: background .12s; }
-#waitSection .wait-grip:hover i, #waitSection .wait-grip.is-on i { background: #e0a458; }
+/* 높이 조절: 창 모서리처럼 판의 위 · 아래 테두리를 잡아 끌기 (보이는 손잡이 없이 커서만 바뀜) */
+#waitSection .wait-edge { position: absolute; left: 0; right: 0; cursor: ns-resize; touch-action: none; user-select: none; }
+#waitSection .wait-edge.is-gap { z-index: 2; top: -7px; height: 10px; }
+#waitSection .wait-edge.is-top { z-index: 0; top: 23px; height: 8px; }
+#waitSection .wait-edge.is-bottom { z-index: 2; bottom: -5px; height: 10px; }
