@@ -1,6 +1,7 @@
     /* ===== 알림 · 확인 · 입력 창 (브라우저 기본 alert/confirm/prompt 대신) =====
        uiAlert(메시지, {title})                       → Promise<void>
        uiConfirm(메시지, {title, okLabel, tone})      → Promise<boolean>   tone: 'danger'이면 빨간 확인 단추
+       uiDeleteCard(대상, 설명, {title, okLabel})     → Promise<boolean>   많이 지워지는 삭제용 중앙 카드 (하나씩 지우는 것은 inlineConfirm 말풍선)
        uiPrompt(메시지, 기본값, {title, okLabel, placeholder}) → Promise<string|null>
        Enter = 확인, Esc = 취소. 여러 개가 겹치면 차례대로 띄움. */
     const uiDialogQueue = [];
@@ -10,6 +11,7 @@
     }
     function uiAlert(message, opts) { return uiDialog('alert', message, opts); }
     function uiConfirm(message, opts) { return uiDialog('confirm', message, opts); }
+    function uiDeleteCard(target, message, opts) { return uiDialog('confirm', message, { okLabel: '삭제', tone: 'danger', ...opts, card: true, target }); }
     function uiPrompt(message, value = '', opts = {}) { return uiDialog('prompt', message, { ...opts, value }); }
     function uiDialogNext() {
       const job = uiDialogQueue.shift();
@@ -17,10 +19,12 @@
       uiDialogOpen = true;
       const { kind, message, opts, resolve } = job;
       const wrap = document.createElement('div');
-      wrap.className = 'ui-dialog';
+      wrap.className = 'ui-dialog' + (opts.card ? ' is-card' : '');
       wrap.innerHTML = `<div class="ui-dialog-backdrop"></div>
         <div class="ui-dialog-panel" role="${kind === 'alert' ? 'alertdialog' : 'dialog'}" aria-modal="true">
+          ${opts.card ? '<div class="ui-dialog-icon"><svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,48H180V36A28,28,0,0,0,152,8H104A28,28,0,0,0,76,36V48H40a12,12,0,0,0,0,24h4V208a20,20,0,0,0,20,20H192a20,20,0,0,0,20-20V72h4a12,12,0,0,0,0-24ZM100,36a4,4,0,0,1,4-4h48a4,4,0,0,1,4,4V48H100Zm88,168H68V72H188ZM116,104v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Zm48,0v64a12,12,0,0,1-24,0V104a12,12,0,0,1,24,0Z"/></svg></div>' : ''}
           ${opts.title ? '<h3 class="ui-dialog-title"></h3>' : ''}
+          ${opts.target ? '<p class="ui-dialog-target"></p>' : ''}
           <p class="ui-dialog-msg"></p>
           ${kind === 'prompt' ? '<input type="text" class="ui-dialog-input" spellcheck="false">' : ''}
           <div class="ui-dialog-btns">
@@ -29,6 +33,7 @@
           </div>
         </div>`;
       if (opts.title) wrap.querySelector('.ui-dialog-title').textContent = opts.title;
+      if (opts.target) wrap.querySelector('.ui-dialog-target').textContent = opts.target;
       wrap.querySelector('.ui-dialog-msg').textContent = String(message ?? '');
       const input = wrap.querySelector('.ui-dialog-input');
       if (input) { input.value = opts.value ?? ''; if (opts.placeholder) input.placeholder = opts.placeholder; }
@@ -57,7 +62,7 @@
         e.stopPropagation();
         const b = e.target.closest('button[data-v]');
         if (b) done(b.dataset.v === 'y');
-        else if (e.target.classList.contains('ui-dialog-backdrop') && kind === 'alert') done(true);
+        else if (e.target.classList.contains('ui-dialog-backdrop') && (kind === 'alert' || opts.card)) done(kind === 'alert');   // 카드: 바깥을 누르면 취소
       });
     }
 
@@ -329,7 +334,7 @@
       if (tabsData.length <= 1) return;
 
       const tab = tabsData.find(t => t.id === tabId);
-      if (await uiConfirm(`'${tab.title}' 탭과 안의 항목을 모두 삭제?`, { title: '탭 삭제', okLabel: '삭제', tone: 'danger' })) {
+      if (await uiDeleteCard(tab.title, (tab.tasks || []).length ? `안의 항목 ${tab.tasks.length}개도 함께 삭제됨` : '안에 항목 없음', { title: '탭 삭제' })) {
         tabsData = tabsData.filter(t => t.id !== tabId);
         if (activeTabId === tabId) {
           activeTabId = tabsData[0].id;
@@ -852,7 +857,7 @@
     }
     async function memoImgRemove(id, line) {
       const token = line.dataset.img;
-      if (!await uiConfirm('이 이미지를 메모에서 삭제?', { title: '이미지 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      if (!await inlineAsk(line.querySelector('.memo-img-del'), '이 이미지를 삭제?', [line])) return;
       const el = document.getElementById(id), model = el.isContentEditable ? memoSerialize(el) : memoLoadModel(id);
       const i = model.findIndex(l => l.text === token); if (i < 0) return;
       model.splice(i, 1); if (!model.length) model.push({ head: false, text: '' });
@@ -996,10 +1001,11 @@
       inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.isComposing || e.keyCode === 229) return; if (e.key === 'Enter') { e.preventDefault(); finish(true); } else if (e.key === 'Escape') { e.preventDefault(); finish(false); } });
       b.replaceWith(inp); fit(); inp.focus(); inp.select(); inp.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+    function memoTabEl(id) { return document.querySelector(`#memoTabs .memo-tab[data-id="${id}"]`); }
     async function memoTabDelete(id) {
       const a = memoTabs(), i = a.findIndex(t => t.id === id); if (i < 0 || id === 'main') return;
       const has = id === memoPage ? memoStringify(memoSerialize(document.getElementById('memoInput'))) : a[i].text;
-      if (has && !await uiConfirm(`'${a[i].name}' 메모를 삭제?\n안에 적은 글과 이미지도 함께 지워지고 되돌릴 수 없음.`, { title: '메모 북마크 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      if (has && !await inlineAsk(memoTabEl(id), `'${a[i].name}' 메모를 삭제?\n글 · 이미지도 지워짐`, [memoTabEl(id)])) return;
       if (id === memoPage) memoTabSelect((a[i - 1] || a[i + 1]).id);
       memoTabsSave(memoTabs().filter(t => t.id !== id)); memoTabsRender(); showToast('메모 북마크 삭제됨');
     }
@@ -1258,7 +1264,7 @@
     }
 
     async function clearMemo() {
-      if (await uiConfirm(`'${memoTabCurrent().name}' 내용을 모두 삭제?\n고정 메모와 다른 북마크는 남음.`, { title: '메모 지우기', okLabel: '삭제', tone: 'danger' })) {
+      if (await uiDeleteCard(memoTabCurrent().name, '고정 메모와 다른 북마크는 남음', { title: '메모 내용 지우기' })) {
         const editor = document.getElementById('memoInput');
         if (editor) editor.innerHTML = '';
         memoWriteText('memoInput', '');
@@ -1804,17 +1810,6 @@
         saveTasks(data);
         renderList();
         showToast(item.isDone ? '완료 목록으로 이동됨' : '진행 중 목록으로 복원됨');
-      }
-    }
-
-    async function deleteSingleItem(id, houseNm) {
-      if (await uiConfirm(`'${houseNm}' 항목 삭제?`, { title: '항목 삭제', okLabel: '삭제', tone: 'danger' })) {
-        const data = getTasks();
-        const updatedData = data.filter(item => item.id !== id);
-        selectedItemIds.delete(id);
-        saveTasks(updatedData);
-        renderList();
-        showToast('항목 삭제됨');
       }
     }
 
@@ -3359,7 +3354,7 @@
           else if (act === 'tabdel' && c) deleteTab(c.id);
           else if (act === 'ungroup') sgUngroupSelected();
           else if (act === 'wait') toggleWaitingSelected();
-          else if (act === 'delete') deleteSelectedItems();
+          else if (act === 'delete') deleteSelectedItems({ x: pos.x, y: pos.y });
           else if (act === 'pick') sgAssign(b.dataset.g);
           else if (act === 'sgsel' && c) sgSelectAll(c.cat, c.g);
           else if (act === 'unwrap' && c) sgUnwrap(c.cat, c.g);
@@ -3423,12 +3418,13 @@
     }
 
     /* ===== 우클릭 메뉴 → 선택한 항목 삭제 (1개면 이름, 여러 개면 개수로 확인) ===== */
-    async function deleteSelectedItems() {
+    async function deleteSelectedItems(at) {
       const ids = new Set([...selectedItemIds].map(String));
       const items = getTasks().filter(i => ids.has(String(i.id)));
       if (!items.length) return;
       const msg = items.length === 1 ? `'${items[0].houseNm || items[0].lCode || '항목'}' 삭제?` : `선택한 항목 ${items.length}개 삭제?`;
-      if (!await uiConfirm(msg, { title: '항목 삭제', okLabel: '삭제', tone: 'danger' })) return;
+      const rows = [...document.querySelectorAll('[data-id]')].filter(el => ids.has(el.dataset.id));
+      if (!await inlineAsk(at || rows[0], msg, rows)) return;
       saveTasks(getTasks().filter(i => !ids.has(String(i.id))));
       selectedItemIds.clear();
       renderList();
@@ -3545,7 +3541,7 @@
       });
     }
     
-    function clearDoneList() {
+    async function clearDoneList() {
       const data = getTasks();
       const doneItems = data.filter(item => item.isDone);
       
@@ -3554,48 +3550,57 @@
         return;
       }
 
-      const anchor = document.querySelector('.dashboard-complete-actions button[onclick="clearDoneList()"]');
-      inlineConfirm(anchor, `완료 항목 ${doneItems.length}개 모두 삭제?`, () => {
-        const fresh = getTasks();
-        const removed = fresh.filter(item => item.isDone);
-        saveTasks(fresh.filter(item => !item.isDone));
-        removed.forEach(item => selectedItemIds.delete(item.id));
-        renderList();
-        showToast('완료 목록 전체 삭제.');
-      });
+      if (!await uiDeleteCard(`완료 항목 ${doneItems.length}개`, '작업 리스트와 작업 대기는 남음', { title: '완료 목록 전체 삭제' })) return;
+      const fresh = getTasks();
+      const removed = fresh.filter(item => item.isDone);
+      saveTasks(fresh.filter(item => !item.isDone));
+      removed.forEach(item => selectedItemIds.delete(item.id));
+      renderList();
+      showToast('완료 목록 전체 삭제.');
     }
 
-    /* ===== 아이콘 바로 아래에 뜨는 확인 창 (Y = 확인, N/Esc = 취소) ===== */
-    function inlineConfirm(anchor, message, onYes, yesLabel) {
-      if (!anchor) { uiConfirm(message, { okLabel: yesLabel || '삭제', tone: 'danger' }).then(ok => { if (ok) onYes(); }); return; }
+    /* ===== 누른 자리 옆에 뜨는 확인 말풍선 (Enter · Y = 확인, Esc · N · 바깥 클릭 = 취소) =====
+       anchor: 단추 요소 또는 화면 위치 {x, y}.  marks: 지워질 대상 요소들 (떠 있는 동안 분홍 표시)
+       inlineAsk는 같은 창을 Promise<boolean>으로 */
+    function inlineAsk(anchor, message, marks) { return new Promise(res => inlineConfirm(anchor, message, () => res(true), '삭제', { marks, onNo: () => res(false) })); }
+    function inlineConfirm(anchor, message, onYes, yesLabel, opts = {}) {
+      const { marks = [], onNo } = opts, isEl = anchor instanceof Element;
       document.querySelectorAll('.inl-confirm').forEach(el => el._close && el._close());
+      if (!anchor || (isEl && !anchor.isConnected)) { uiConfirm(message, { okLabel: yesLabel || '삭제', tone: 'danger' }).then(ok => { if (ok) onYes(); else if (onNo) onNo(); }); return; }
       const box = document.createElement('div');
-      box.className = 'inl-confirm'; box.setAttribute('role', 'alertdialog');
-      box.innerHTML = `<p>${message.replace(/</g, '&lt;')}</p><div class="inl-confirm-btns">`
-        + `<button type="button" data-v="y" class="is-danger">${yesLabel || '삭제'}<kbd>Y</kbd></button>`
-        + `<button type="button" data-v="n">취소<kbd>N</kbd></button></div>`;
+      box.className = 'inl-confirm'; box.setAttribute('role', 'alertdialog'); box.setAttribute('aria-label', message);
+      box.innerHTML = `<p></p><div class="inl-confirm-btns"><button type="button" data-v="n">취소</button><button type="button" data-v="y" class="is-danger">${yesLabel || '삭제'}</button></div>`;
+      box.querySelector('p').textContent = message;
       document.body.appendChild(box);
-      const r = anchor.getBoundingClientRect(), w = box.offsetWidth;
-      const left = Math.max(8, Math.min(r.right - w + 4, window.innerWidth - w - 8));
-      box.style.left = left + 'px'; box.style.top = (r.bottom + 8) + 'px';
-      box.style.setProperty('--caret', Math.max(12, Math.min(w - 12, r.left + r.width / 2 - left)) + 'px');
-      anchor.classList.add('is-open');
+      const r = isEl ? anchor.getBoundingClientRect() : { left: anchor.x, right: anchor.x, top: anchor.y, bottom: anchor.y, width: 0 }, w = box.offsetWidth, h = box.offsetHeight;
+      const cx = r.left + r.width / 2, left = Math.max(8, Math.min(cx - w + 22, window.innerWidth - w - 8));
+      const up = r.bottom + 8 + h > window.innerHeight - 8 && r.top - 8 - h >= 8;   // 아래 자리가 없으면 위로
+      box.classList.toggle('is-up', up);
+      box.style.left = left + 'px'; box.style.top = (up ? r.top - 8 - h : r.bottom + 8) + 'px';
+      box.style.setProperty('--caret', Math.max(12, Math.min(w - 12, cx - left)) + 'px');
+      if (isEl) anchor.classList.add('is-open');
+      marks.forEach(el => el.classList.add('is-deleting'));
       let closed = false;
-      const close = () => {
-        if (closed) return; closed = true; anchor.classList.remove('is-open');
+      const finish = ok => {
+        if (closed) return; closed = true; if (isEl) anchor.classList.remove('is-open');
+        marks.forEach(el => el.classList.remove('is-deleting'));
         document.removeEventListener('keydown', onKey, true); document.removeEventListener('mousedown', onDown, true);
         window.removeEventListener('scroll', close, true); window.removeEventListener('resize', close);
         box.remove();
+        if (ok) onYes(); else if (onNo) onNo();
       };
-      const yes = () => { close(); onYes(); };
+      const close = () => finish(false);
       const onKey = e => {
-        const k = e.key.toLowerCase();
-        if (k === 'y' || k === 'ㅛ') { e.preventDefault(); e.stopPropagation(); yes(); }
-        else if (k === 'n' || k === 'ㅜ' || k === 'escape') { e.preventDefault(); e.stopPropagation(); close(); }
+        if (e.isComposing) return;
+        const k = e.key.toLowerCase(), onCancel = document.activeElement === box.querySelector('[data-v="n"]');
+        if (k === 'y' || k === 'ㅛ' || (k === 'enter' && !onCancel)) { e.preventDefault(); e.stopPropagation(); finish(true); }
+        else if (k === 'n' || k === 'ㅜ' || k === 'escape' || k === 'enter') { e.preventDefault(); e.stopPropagation(); close(); }
+        else if (k === 'tab') { e.preventDefault(); box.querySelector(onCancel ? '[data-v="y"]' : '[data-v="n"]').focus(); }
       };
       const onDown = e => { if (!box.contains(e.target)) close(); };
       box._close = close;
-      box.addEventListener('click', e => { const b = e.target.closest('[data-v]'); if (!b) return; if (b.dataset.v === 'y') yes(); else close(); });
+      box.addEventListener('mousedown', e => e.preventDefault());   // 편집 중인 메모의 커서 유지
+      box.addEventListener('click', e => { e.stopPropagation(); const b = e.target.closest('[data-v]'); if (b) finish(b.dataset.v === 'y'); });
       document.addEventListener('keydown', onKey, true); document.addEventListener('mousedown', onDown, true);
       window.addEventListener('scroll', close, true); window.addEventListener('resize', close);
     }
@@ -3629,7 +3634,7 @@
 
     async function clearData() {
       const currentTab = getCurrentTab();
-      if (await uiConfirm(`'${currentTab.title}' 탭의 항목이 모두 삭제됨. 계속?`, { title: '탭 비우기', okLabel: '삭제', tone: 'danger' })) {
+      if (await uiDeleteCard(currentTab.title, `탭 안의 항목 ${getTasks().length}개가 모두 삭제됨`, { title: '탭 비우기' })) {
         saveTasks([]);
         selectedItemIds.clear();
         renderList();
@@ -3768,9 +3773,9 @@
     const APP_CAL_KB_EXTRACTOR="(async function(){\nvar T=function(e){return e?(e.textContent||'').replace(/\\s+/g,' ').trim():''};\nvar SEL='.housinglistarea .toprow';\nvar rows=function(){return [].slice.call(document.querySelectorAll(SEL)).filter(function(r){return r.querySelector('.name')})};\nif(!rows().length){alert('KB 분양 목록을 못 찾음. 주택공급 페이지에서 [분양] 탭 목록이 보이는 상태로 다시 실행하기.');return}\nvar tEl=document.querySelector('.listboxLine .text em'),total=tEl?parseInt(T(tEl).replace(/\\D/g,''),10)||0:0;\nvar box=document.querySelector('.supplyScr .scroll-content')||document.querySelector('.scroll-content');\nvar last=-1,same=0;\nfor(var i=0;i<80;i++){\n  var c=rows().length;if(total&&c>=total)break;\n  if(c===last){if(++same>=5)break}else{same=0;last=c}\n  if(box){box.scrollTop=box.scrollHeight;box.dispatchEvent(new Event('scroll'))}\n  var rs=rows();if(rs.length)rs[rs.length-1].scrollIntoView({block:'end'});\n  await new Promise(function(r){setTimeout(r,450)});\n}\nvar iso=function(y,m,d){return y+'-'+m+'-'+d};\nvar items=[],monthOnly=0;\nrows().forEach(function(r){\n  var name=T(r.querySelector('.name'));if(!name)return;\n  var stage=T(r.querySelector('.badgetxt')).replace(/\\s*(Today|D-?\\s*\\d+|D-DAY)\\s*$/i,'').trim();\n  var dt=T(r.querySelector('.date')),m=dt.match(/(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2})(?:\\s*~\\s*(\\d{4})\\.(\\d{1,2})\\.(\\d{1,2}))?/);\n  var p=function(v){return ('0'+v).slice(-2)};\n  if(!m){var mo=dt.match(/(\\d{4})\\.(\\d{1,2})/)||dt.match(/(?:^|\\D)(\\d{2})\\.(\\d{1,2})(?:\\D|$)/);var now=new Date(),ym=mo?((mo[1].length===2?'20'+mo[1]:mo[1])+'-'+p(mo[2])):(now.getFullYear()+'-'+p(now.getMonth()+1));monthOnly++;items.push({name:name,stage:stage,start:'',end:'',month:ym,dateText:dt});return}\n  items.push({name:name,stage:stage,start:iso(m[1],p(m[2]),p(m[3])),end:m[4]?iso(m[4],p(m[5]),p(m[6])):''});\n});\nvar sw=document.getElementById('switchType3');\nvar out={source:'kb',extractedAt:new Date().toISOString(),total:total,loaded:rows().length,rentIncluded:sw?!!sw.checked:null,items:items};\nvar json=JSON.stringify(out);\nvar loaded=rows().length;var msg=items.length+'건 복사'+(total&&loaded<total?' (전체 '+total+'건 중 일부만 불러옴. 다시 실행해 보기)':'')+(monthOnly?' (날짜 미정 '+monthOnly+'건 포함)':'')+'. 대시보드의 [데이터 가져오기]에 붙여넣기.';\nvar fb=function(){var ta=document.createElement('textarea');ta.value=json;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();if(ok)alert(msg);else prompt('자동 복사 실패. 아래 내용을 전체 복사(Ctrl+A, Ctrl+C)하기.',json)};\nif(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(json).then(function(){alert(msg)},fb)}else fb();\n})();";
     const APP_CAL_R114_EXTRACTOR="(async function(){\nvar T=function(e){return e?(e.textContent||'').replace(/\\s+/g,' ').trim():''};\nvar P=function(n){return ('0'+n).slice(-2)};\nvar sleep=function(ms){return new Promise(function(r){setTimeout(r,ms)})};\nvar LK=function(s){return String(s||'').toLowerCase().replace(/\\([^)]*\\)|\\[[^\\]]*\\]/g,'').replace(/[^0-9a-z가-힣]/g,'')};\nvar ymEl=[].slice.call(document.querySelectorAll('span,h2,h3,p,div')).find(function(e){return e.children.length===0&&/^\\d{4}년\\s*\\d{1,2}월$/.test(T(e))});\nif(!ymEl){alert('부동산114 분양 캘린더를 못 찾음. r114.com/apply 화면의 [분양 캘린더]가 보이는 상태에서 실행하기.');return}\nvar mm=T(ymEl).match(/(\\d{4})년\\s*(\\d{1,2})월/),Y=+mm[1],M=+mm[2],YM=Y+'-'+P(M);\nvar iso=function(d){return YM+'-'+P(d)};\nvar items=[],seen={},names={};\nvar STAGES=/^(특별공급|특공|1순위|2순위|무순위|임의공급|발표|당첨자발표|계약)\\s*/;\nfunction add(name,stage,start,end,from){name=String(name||'').replace(/\\s+/g,' ').trim();if(!name||!start)return;var k=start+'|'+stage+'|'+LK(name);if(seen[k])return;seen[k]=1;names[LK(name)]=1;items.push({name:name,stage:stage||'청약',start:start,end:end||'',from:from})}\nfunction parseTitle(t){var m=String(t||'').match(/^\\[([^\\]]+)\\]\\s*(.+)$/);return m?{stage:m[1].trim(),name:m[2].trim()}:null}\nfunction parseRow(t){t=String(t||'').replace(/\\s+/g,' ').trim();var m=t.match(STAGES);return m?{stage:m[1],name:t.slice(m[0].length).trim()}:null}\nfunction dayOf(el){var n=el;for(var i=0;i<6&&n;i++){n=n.parentElement;if(!n)break;var kids=[].slice.call(n.children);for(var j=0;j<kids.length;j++){var c=kids[j];if(c.tagName==='SPAN'&&/^\\d{1,2}$/.test(T(c)))return +T(c)}}return 0}\n/* 1) 캘린더 칸에 보이는 일정 */\nvar cal=ymEl.closest('section')||document;\n[].slice.call(cal.querySelectorAll('[title]')).forEach(function(b){var p=parseTitle(b.getAttribute('title'));if(!p)return;var d=dayOf(b);if(d)add(p.name,p.stage,iso(d),'','calendar')});\n/* 2) '+N건 더보기'에 숨은 일정: 하나씩 열어서 읽기 */\nvar more=[].slice.call(cal.querySelectorAll('button')).filter(function(b){return /^\\+\\d+건\\s*더보기$/.test(T(b))});\nvar opened=0;\nfor(var i=0;i<more.length;i++){\n  var b=more[i],d=dayOf(b);if(!d)continue;\n  try{b.click()}catch(e){}\n  await sleep(250);\n  var dlg=[].slice.call(document.querySelectorAll('[role=\"dialog\"],[data-radix-popper-content-wrapper]')).pop();\n  if(dlg){opened++;\n    var got=0;[].slice.call(dlg.querySelectorAll('[title]')).forEach(function(x){var p=parseTitle(x.getAttribute('title'));if(p){add(p.name,p.stage,iso(d),'','more');got++}});\n    if(!got)[].slice.call(dlg.querySelectorAll('button,li,a')).forEach(function(x){if(x.querySelector('button,li,a'))return;var p=parseRow(T(x));if(p&&p.name)add(p.name,p.stage,iso(d),'','more')});\n  }\n  try{b.click()}catch(e){}\n  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}));\n  await sleep(120);\n}\n/* 3) 페이지에 담긴 청약 일정 목록(구조화 데이터)으로 빠진 단지 보완 */\nvar urls={};\n[].slice.call(document.querySelectorAll('script[type=\"application/ld+json\"]')).forEach(function(s){try{var o=JSON.parse(s.textContent);var g=[].concat(o['@graph']||o);g.forEach(function(ev){if(!ev||ev['@type']!=='Event'||!ev.startDate)return;var name=String(ev.name||'').replace(/\\s*청약$/,'').trim();if(ev.url&&/\\/prop\\//.test(ev.url))urls[LK(name)]=ev.url;var st=String(ev.startDate).slice(0,10),en=String(ev.endDate||'').slice(0,10);if(st.slice(0,7)!==YM&&en.slice(0,7)!==YM)return;if(names[LK(name)])return;add(name,'청약',st,en,'schedule')})}catch(e){}});\n/* 4) 주소 보완: '분양중인 단지' 카드 */\nvar addrs={};\n[].slice.call(document.querySelectorAll('button,a')).forEach(function(c){var ps=[].slice.call(c.querySelectorAll('p'));if(ps.length<2)return;var n=T(ps[0]),a=T(ps[1]);if(n&&/(시|도|군|구)\\s/.test(a)&&!/^모집공고/.test(a))addrs[LK(n)]=a});\nitems.forEach(function(x){var k=LK(x.name);if(addrs[k])x.addr=addrs[k];if(urls[k])x.url=urls[k]});\nvar out={source:'r114',extractedAt:new Date().toISOString(),ym:YM,items:items};\nvar json=JSON.stringify(out),msg=Y+'년 '+M+'월 일정 '+items.length+'건 복사'+(more.length?' (더보기 '+opened+'/'+more.length+'칸 확인)':'')+'. 대시보드의 [데이터 가져오기]에 붙여넣기.';\nvar fb=function(){var ta=document.createElement('textarea');ta.value=json;ta.style.position='fixed';ta.style.opacity='0';document.body.appendChild(ta);ta.select();var ok=false;try{ok=document.execCommand('copy')}catch(e){}ta.remove();if(ok)alert(msg);else prompt('자동 복사 실패. 아래 내용을 전체 복사(Ctrl+A, Ctrl+C)하기.',json)};\nif(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(json).then(function(){alert(msg)},fb)}else fb();\n})();";
     function appCalCopyR114Extractor(){const done=()=>showToast('부동산114 추출 코드 복사. 부동산114 분양 화면에서 F12 → Console에 붙여넣고 Enter를 누르기.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(APP_CAL_R114_EXTRACTOR).then(done,()=>{appCalFallbackCopy(APP_CAL_R114_EXTRACTOR);done()})}else{appCalFallbackCopy(APP_CAL_R114_EXTRACTOR);done()}}
-    async function appCalDeleteR114(){if(!(appCalR114.items||[]).length)return;if(!await uiConfirm('가져온 부동산114 데이터 모두 삭제? 확인 체크 기록은 유지됨.',{title:'114 데이터 삭제',okLabel:'삭제',tone:'danger'}))return;appCalR114={items:[]};appCalSaveR114();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalRender();appCalUpdateKBStatus();showToast('부동산114 데이터 삭제.')}
+    async function appCalDeleteR114(){if(!(appCalR114.items||[]).length)return;if(!await uiDeleteCard(`부동산114 일정 ${appCalR114.items.length}건`,'확인 체크 기록은 유지됨',{title:'가져온 데이터 삭제'}))return;appCalR114={items:[]};appCalSaveR114();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalRender();appCalUpdateKBStatus();showToast('부동산114 데이터 삭제.')}
     
-    async function appCalDeleteKB(){if(!(appCalKB.items||[]).length)return;if(!await uiConfirm('가져온 KB부동산 데이터 모두 삭제? 확인 체크 기록은 유지됨.',{title:'KB 데이터 삭제',okLabel:'삭제',tone:'danger'}))return;appCalKB={items:[]};appCalSaveKB();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalRender();appCalUpdateKBStatus();showToast('KB부동산 데이터 삭제.')}
+    async function appCalDeleteKB(){if(!(appCalKB.items||[]).length)return;if(!await uiDeleteCard(`KB부동산 일정 ${appCalKB.items.length}건`,'확인 체크 기록은 유지됨',{title:'가져온 데이터 삭제'}))return;appCalKB={items:[]};appCalSaveKB();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalRender();appCalUpdateKBStatus();showToast('KB부동산 데이터 삭제.')}
     function appCalUpdateKBStatus(){const el=document.getElementById('appCalKBStatus'),del=document.getElementById('appCalKBDelete');const n=(appCalKB.items||[]).length;if(el)el.textContent=n?`저장된 KB 일정 ${n}건`+(appCalKB.savedAt?` · ${appCalKB.savedAt.slice(0,10).replace(/-/g,'.')} 가져옴`:''):'아직 가져온 KB 데이터 없음.';if(del)del.classList.toggle('hidden',!n);const rs=document.getElementById('appCalR114Status'),rd=document.getElementById('appCalR114Delete');const rn=(appCalR114.items||[]).length;if(rs){const ms=[...new Set((appCalR114.items||[]).map(x=>String(x.start).slice(0,7)))].sort().map(v=>Number(v.slice(5))+'월');rs.textContent=rn?`저장된 부동산114 일정 ${rn}건`+(ms.length?` (${ms.join('·')})`:''):'아직 가져온 부동산114 데이터 없음.'}if(rd)rd.classList.toggle('hidden',!rn)}
     function appCalCopyKBExtractor(){const done=()=>showToast('KB 추출 코드 복사. KB 주택공급 화면에서 F12 → Console에 붙여넣고 Enter를 누르기.');if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(APP_CAL_KB_EXTRACTOR).then(done,()=>{appCalFallbackCopy(APP_CAL_KB_EXTRACTOR);done()})}else{appCalFallbackCopy(APP_CAL_KB_EXTRACTOR);done()}}
     const APP_CAL_LAST_IMPORT_KEY='cheongyak_calendar_last_import_src';
@@ -3787,7 +3792,7 @@
     function appCalCloseImport(){const md=document.getElementById('appCalImportModal');if(!md)return;md.classList.add('hidden');md.setAttribute('aria-hidden','true')}
     function appCalImportPreview(){const monthEl=document.getElementById('appCalImportMonth'),raw=document.getElementById('appCalImportInput').value;const kb=appCalParseKB(raw);const panel=document.getElementById('appCalImportModal');panel.classList.toggle('is-kb',!!kb);if(kb&&panel.dataset.src!==kb.source)appCalImportTab(kb.source);if(kb){appCalImportParsed={kb};const info=document.getElementById('appCalImportInfo'),btn=document.getElementById('appCalImportSave');document.getElementById('appCalImportNote').classList.add('hidden');document.getElementById('appCalImportAuto').classList.add('hidden');document.getElementById('appCalImportDelete').classList.add('hidden');const src=kb.source,cat=APP_CAL_EXT[src];const reg=appCalRegistryFromApplyhome(appCalApplyhomeMonths());let exLabel='청약홈에';if(src==='r114'){appCalExtMonthsReg('kb',appCalKBSlim(appCalKB.items),reg);exLabel='청약홈·KB에'}const rawList=src==='kb'?appCalKBSlim(kb.items):kb.items.filter(x=>x&&x.name&&x.start);const undatedN=rawList.filter(x=>!x.start).length;const list=src==='r114'?appCalR114Clean(rawList):rawList;const cancelN=src==='r114'?(list.cancelled||0):0;const dupLk=new Set(),newLk=new Set(),byAddr=new Set();list.forEach(x=>{const lk=appCalLooseKey(x.name);if(dupLk.has(lk)||newLk.has(lk))return;const c=appCalMakeEntry(x.name,x.addr);const m=appCalFindMatch(reg.list,c);if(m){dupLk.add(lk);if(m.lk!==c.lk)byAddr.add(lk)}else newLk.add(lk)});const dupN=dupLk.size,restN=newLk.size;const rest=list.filter(x=>newLk.has(appCalLooseKey(x.name)));const apply=rest.filter(x=>appCalKBIsApply(x.stage));const other=rest.length-apply.length;const shown=appCalKBAllStages?rest.length:apply.length;let msg=`${cat}${kb.ym?' '+kb.ym.replace('-','.'):''} · 일정 ${list.length}건 · ${exLabel} 이미 있는 단지 ${dupN}곳 제외`+(byAddr.size?`(이름이 달라도 같은 단지로 묶은 ${byAddr.size}곳 포함)`:'')+` → 새 단지 ${restN}곳, 캘린더에 ${shown}건 추가`;if(cancelN)msg+=` · 조합원 취소분 ${cancelN}건 제외`;if(undatedN)msg+=` · 날짜 미정 ${undatedN}건은 해당 월 '날짜 미정' 줄에 표시`;if(kb.total&&(kb.loaded||list.length)<kb.total)msg+=` · 전체 ${kb.total}건 중 일부만 추출됨`;if(kb.rentIncluded===false)msg+=' · 임대 포함이 꺼진 상태로 추출됨';info.className='appcal-import-info '+(list.length?'is-ok':'is-error');info.textContent=list.length?msg:`${cat} 데이터에 일정 없음.`;btn.disabled=!list.length;return}const detected=appCalDetectYM(raw);const autoNote=document.getElementById('appCalImportAuto');if(detected&&monthEl.value!==detected&&monthEl.dataset.autoFrom!==raw.length+':'+detected){monthEl.value=detected;monthEl.dataset.autoFrom=raw.length+':'+detected}if(autoNote){autoNote.textContent=detected?'붙여넣은 데이터에서 월 자동 인식.':'';autoNote.classList.toggle('hidden',!detected)}const ym=monthEl.value;const info=document.getElementById('appCalImportInfo'),btn=document.getElementById('appCalImportSave'),del=document.getElementById('appCalImportDelete'),note=document.getElementById('appCalImportNote');const valid=/^\d{4}-\d{2}$/.test(ym);del.classList.toggle('hidden',!(valid&&appCalImportedMonths[ym]));const exists=valid&&appCalMonthKeys().includes(ym);note.textContent=exists?(appCalImportedMonths[ym]?'이 달에는 가져온 데이터가 있음. 저장하면 새 데이터로 교체됨.':'이 달에는 기본 데이터가 있음. 저장하면 새 데이터로 교체됨.'):'';note.classList.toggle('hidden',!exists);if(!valid||!raw.trim()){appCalImportParsed=null;info.className='appcal-import-info';info.textContent=valid?'붙여넣으면 인식 결과가 여기에 표시됨.':'가져올 월을 선택하기.';btn.disabled=true;return}const r=appCalParseInput(raw,ym);appCalImportParsed={ym,...r};if(!r.items.length){info.className='appcal-import-info is-error';info.textContent='인식된 일정 없음. 날짜와 단지명이 함께 들어 있는지 확인하기.';btn.disabled=true;return}const names=new Set(r.items.map(x=>appCalNormalizeName(x.name))).size,days=new Set(r.items.map(x=>x.day)).size;const checked=[...new Set(r.items.map(x=>appCalNormalizeName(x.name)))].filter(k=>applicationCalendarChecked.has(k)).length;let msg=`${r.fmt} 형식 · ${r.items.length}건 · 단지 ${names}곳 · ${days}일`;if(checked)msg+=` · 이미 확인한 단지 ${checked}곳`;if(r.weekend)msg+=` · 주말 ${r.weekend}건 제외`;if(r.skipped)msg+=` · 날짜를 알 수 없는 ${r.skipped}건 제외`;info.className='appcal-import-info is-ok';info.textContent=msg;btn.disabled=false}
     function appCalImportSave(){const r=appCalImportParsed;if(r&&r.kb){const src=r.kb.source,rawItems=src==='kb'?appCalKBSlim(r.kb.items):r.kb.items.filter(x=>x&&x.name&&x.start),items=src==='r114'?appCalR114Clean(rawItems):rawItems;if(src==='r114'){const ym=r.kb.ym||'';const keep=(appCalR114.items||[]).filter(x=>ym?!(String(x.start).slice(0,7)===ym):false);appCalR114={savedAt:new Date().toISOString(),items:[...keep,...items]};if(!appCalSaveR114())return;if(ym&&appCalMonthKeys().includes(ym))appCalCurrentYM=ym}else{const min=items.filter(x=>x.start).reduce((a,x)=>a&&a<x.start?a:x.start,'')||'9999';const keep=(appCalKB.items||[]).filter(x=>x.start&&x.start<min);appCalKB={savedAt:new Date().toISOString(),items:appCalKBSlim([...keep,...items])};if(!appCalSaveKB())return}appCalAfterImport(src);appCalCloseImport();appCalRender();showToast(`${APP_CAL_EXT[src]} 일정 ${items.length}건 가져옴.`);return}if(!r||!r.items.length)return;appCalImportedMonths[r.ym]=r.items;if(!appCalSaveImported())return;appCalCurrentYM=r.ym;appCalAfterImport('applyhome');appCalCloseImport();appCalRender();const [y,m]=r.ym.split('-');showToast(`${y}년 ${Number(m)}월 일정 ${r.items.length}건 가져옴.`)}
-    async function appCalImportDelete(){const ym=document.getElementById('appCalImportMonth').value;if(!appCalImportedMonths[ym])return;const [y,m]=ym.split('-');if(!await uiConfirm(`${y}년 ${Number(m)}월에 가져온 데이터 삭제? 확인 체크 기록은 유지됨.`,{title:'이 달 데이터 삭제',okLabel:'삭제',tone:'danger'}))return;delete appCalImportedMonths[ym];appCalSaveImported();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalCloseImport();appCalRender();showToast(`${y}년 ${Number(m)}월 데이터 삭제.`)}
+    async function appCalImportDelete(){const ym=document.getElementById('appCalImportMonth').value;if(!appCalImportedMonths[ym])return;const [y,m]=ym.split('-');if(!await uiDeleteCard(`${y}년 ${Number(m)}월 데이터`,'확인 체크 기록은 유지됨',{title:'이 달 데이터 삭제'}))return;delete appCalImportedMonths[ym];appCalSaveImported();if(!appCalMonthKeys().includes(appCalCurrentYM))appCalCurrentYM=appCalDefaultYM();appCalCloseImport();appCalRender();showToast(`${y}년 ${Number(m)}월 데이터 삭제.`)}
     function appCalRender(){const grid=document.getElementById('appCalGrid');if(!grid)return;grid.innerHTML='';const byDay={};appCalMonthItems(appCalCurrentYM).forEach(x=>(byDay[x.day]??=[]).push(x));const {y:calY,m:calM}=appCalYM();const calDim=new Date(calY,calM+1,0).getDate();let calFirst=1;while([0,6].includes(new Date(calY,calM,calFirst).getDay()))calFirst++;const calBlanks=new Date(calY,calM,calFirst).getDay()-1;appCalUpdateNav();for(let bi=0;bi<calBlanks;bi++){const empty=document.createElement('div');empty.className='appcal-cell';empty.style.background='#f8fafc';grid.appendChild(empty)}for(let d=1;d<=calDim;d++){const dt=new Date(calY,calM,d),dow=dt.getDay();if(dow===0||dow===6)continue;const cell=document.createElement('div');cell.className='appcal-cell'+(appCalIsToday(d)?' today':'');const day=document.createElement('div');day.className='appcal-day';day.textContent=d;cell.appendChild(day);const arr=byDay[d]||[];const visible=arr.filter(x=>(!(applicationCalendarHideChecked&&applicationCalendarChecked.has(appCalKey(x))))).filter(appCalSrcPass).sort((a,b)=>(appCalSrcRank(a)-appCalSrcRank(b))||(applicationCalendarChecked.has(appCalKey(a))-applicationCalendarChecked.has(appCalKey(b))));const ahCount=visible.filter(v=>!v.src).length;if(visible.length){const box=document.createElement('div');box.className='appcal-item-container';const max=7,over=ahCount>max,isExpanded=applicationCalendarExpandedDays.has(`${appCalCurrentYM}-${d}`);visible.forEach((x,i)=>{const b=document.createElement('button');b.type='button';const k=appCalKey(x);const isMoved=applicationCalendarMoved.has(k);b.className='appcal-item'+(applicationCalendarChecked.has(k)?' checked':'')+(isMoved?' moved':'');b.dataset.key=k;if(over&&i>=max&&!x.src&&!isExpanded)b.style.display='none';if(i>0&&(visible[i-1].src||'')!==(x.src||''))b.classList.add('src-first');const [bc,bt]=appCalBadge(x.class);b.innerHTML=`<span class="appcal-copy-zone" role="button" tabindex="0"><span class="appcal-badge ${bc}" title="${bt}" aria-label="${bt}">${bt}</span><span class="appcal-item-name">${appCalEscape(x.name)}</span>${x.src?appCalSourceTag(appCalSourceCat(x)):''}</span><span class="appcal-check-btn" role="button" tabindex="0" aria-label="체크" aria-pressed="${applicationCalendarChecked.has(k)}">${applicationCalendarChecked.has(k)?'<svg class="ph-ico ph-check" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M232.49,80.49l-128,128a12,12,0,0,1-17,0l-56-56a12,12,0,1,1,17-17L96,183,215.51,63.51a12,12,0,0,1,17,17Z"/></svg>':''}</span>`;const nameEl=b.querySelector('.appcal-item-name');const setOverflowTitle=()=>{if(x.meta)b.title=x.meta;else if(nameEl&&nameEl.scrollWidth>nameEl.clientWidth)b.title=x.name;else b.removeAttribute('title')};b.addEventListener('mouseenter',setOverflowTitle);b.addEventListener('mouseleave',()=>b.removeAttribute('title'));b.onclick=e=>{e.stopPropagation();appCalCopyName(x)};b.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();appCalCopyName(x)}};const checkBtn=b.querySelector('.appcal-check-btn');checkBtn.onclick=e=>{e.stopPropagation();appCalToggle(x)};checkBtn.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();appCalToggle(x)}};b.oncontextmenu=e=>{e.preventDefault();e.stopPropagation();appCalOpenContextMenu(x,e.clientX,e.clientY)};box.appendChild(b)});cell.appendChild(box);if(over&&!isExpanded){const kbFirst=box.querySelector('.src-first');const more=document.createElement('button');more.type='button';more.className='appcal-more';more.textContent=`+${ahCount-max}개 더보기`;more.onclick=e=>{e.stopPropagation();applicationCalendarExpandedDays.add(`${appCalCurrentYM}-${d}`);appCalSaveExpanded();box.querySelectorAll('.appcal-item').forEach((el,i)=>{if(i>=max)el.style.display='flex'});more.remove()};if(kbFirst)box.insertBefore(more,kbFirst);else cell.appendChild(more)}}grid.appendChild(cell)}appCalRenderChecked()}
     function appCalSetSameHighlight(k){document.querySelectorAll('#appCalGrid .appcal-item.same-hl').forEach(el=>el.classList.remove('same-hl'));if(!k)return;document.querySelectorAll('#appCalGrid .appcal-item').forEach(el=>{if(el.dataset.key===k)el.classList.add('same-hl')})}
     let appCalHoverKey=null;document.addEventListener('mouseover',e=>{const it=e.target instanceof Element?e.target.closest('#appCalGrid .appcal-item'):null;const k=it?it.dataset.key:null;if(k===appCalHoverKey&&(!k||document.querySelector('#appCalGrid .appcal-item.same-hl')))return;appCalHoverKey=k;appCalSetSameHighlight(k)});
