@@ -463,6 +463,7 @@
       let catChanged = 0;
       movingItems.forEach(item => {
         item.isDone = targetIsDone;
+        if (!targetIsDone) item.isWaiting = !!targetItem.isWaiting;   // 놓은 줄이 작업 대기면 작업 대기로, 작업 리스트면 해제
         if (item.category !== targetItem.category) { item.category = targetItem.category; item.group = ''; catChanged++; }   // 다른 출처에 놓으면 출처 자동 변경
         if (!targetIsDone) item.group = targetItem.group || '';   // 놓은 자리의 소그룹으로 (그룹 밖이면 빠짐)
       });
@@ -515,6 +516,8 @@
     // 작업 대기 영역: 끌어다 놓으면 작업 대기 (완료 항목도 진행 중 + 작업 대기로)
     function waitDragOver(e) { e.preventDefault(); e.stopPropagation(); e.currentTarget.classList.add('is-drop'); }
     function waitDragLeave(e) { if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.classList.remove('is-drop'); }
+    // 줄 · 머리 줄 위에 놓으면 이벤트가 여기까지 안 올라와 강조가 남으므로 놓는 순간 먼저 지움
+    ['drop', 'dragend'].forEach(t => document.addEventListener(t, () => document.getElementById('waitSection')?.classList.remove('is-drop'), true));
     function waitDrop(e) {
       e.preventDefault(); e.stopPropagation();
       e.currentTarget.classList.remove('is-drop');
@@ -1895,9 +1898,10 @@
       const data = getTasks();
       const moving = data.filter(i => selectedItemIds.has(String(i.id)));
       if (!moving.length) return;
-      moving.forEach(i => { i.category = c.cat; i.group = c.g; i.isDone = false; });   // 다른 출처면 출처도 자동 변경
+      const wait = !!head.closest('#waitSection');   // 작업 대기 영역의 머리 줄이면 작업 대기로
+      moving.forEach(i => { i.category = c.cat; i.group = c.g; i.isDone = false; i.isWaiting = wait; });   // 다른 출처면 출처도 자동 변경
       const rest = data.filter(i => !moving.includes(i));
-      let at = -1; rest.forEach((i, j) => { if (!i.isDone && i.category === c.cat && sgName(i) === c.g) at = j; });
+      let at = -1; rest.forEach((i, j) => { if (!i.isDone && !!i.isWaiting === wait && i.category === c.cat && sgName(i) === c.g) at = j; });
       rest.splice(at >= 0 ? at + 1 : rest.length, 0, ...moving);
       saveTasks(rest); renderList(); showToast(`${moving.length}개 '${c.g}' 그룹으로 이동.`);
     }
@@ -1907,13 +1911,13 @@
     function catDrop(e, head) {
       e.preventDefault(); e.stopPropagation(); head.classList.remove('drag-over');
       if (!draggedItemId) return;
-      const cat = head.dataset.cat, done = head.dataset.done === '1';
+      const cat = head.dataset.cat, done = head.dataset.done === '1', wait = !!head.closest('#waitSection');
       const data = getTasks(), moving = data.filter(i => selectedItemIds.has(String(i.id)));
       if (!moving.length) return;
       const changed = moving.filter(i => i.category !== cat).length;
-      moving.forEach(i => { i.category = cat; i.isDone = done; i.group = ''; });
+      moving.forEach(i => { i.category = cat; i.isDone = done; if (!done) i.isWaiting = wait; i.group = ''; });
       const rest = data.filter(i => !moving.includes(i));
-      const at = rest.findIndex(i => i.category === cat && !!i.isDone === done);
+      const at = rest.findIndex(i => i.category === cat && !!i.isDone === done && (done || !!i.isWaiting === wait));
       rest.splice(at >= 0 ? at : rest.length, 0, ...moving);
       saveTasks(rest); renderList();
       showToast(changed ? `${moving.length}개 '${cat}'(으)로 이동.` : `${moving.length}개 항목 이동 완료`);
