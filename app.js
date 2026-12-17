@@ -2067,12 +2067,11 @@
     function getFacilityDateSortKey(schedule) {
       const value = String(schedule || '').replace(/[()\s]/g, '');
       if (!value || value === '예정' || value === '정보없음') return null;
-      const yearMatch = value.match(/(20\d{2})년/);
-      if (!yearMatch) return null;
-      const year = Number(yearMatch[1]);
-      const monthMatch = value.match(/년(1[0-2]|0?[1-9])월/);
-      const month = monthMatch ? Number(monthMatch[1]) : 1;
-      return year * 100 + month;
+      // 2027년07월(15일) · 2027-07(-15) · 2027년하반기 · 2027년. 월이 없으면 그 해 맨 앞, 하반기는 7월로 봄
+      const m = value.match(/(20\d{2})(?:년|[.\-/]|$)(?:(1[0-2]|0?[1-9])(?:월|[.\-/]|$)(?:(3[01]|[12]\d|0?[1-9])(?!\d))?)?/);
+      if (!m) return null;
+      const month = m[2] ? Number(m[2]) : (value.includes('하반기') ? 7 : 1);
+      return Number(m[1]) * 10000 + month * 100 + Number(m[3] || 0);
     }
 
     function sortFacilityItemsByDate(items) {
@@ -2084,6 +2083,30 @@
         if (bKey === null) return -1;
         return aKey - bKey;
       });
+    }
+
+    /* ===== 우클릭 메뉴 → 날짜 예정 순 정돈 =====
+       바뀐 순서를 저장함. 출처 · 소그룹 · 상태(진행 중/대기/완료) 안에서만 자리를 바꾸고, 날짜 없는 항목은 뒤로 */
+    function sortTasksByDate(inScope) {
+      const data = getTasks(), slots = new Map();
+      data.forEach((item, idx) => {
+        if (!inScope(item)) return;
+        const k = JSON.stringify([taskSection(item), item.category, item.isDone ? '' : sgName(item)]);
+        if (!slots.has(k)) slots.set(k, []);
+        slots.get(k).push(idx);
+      });
+      const next = [...data];
+      slots.forEach(idxs => sortFacilityItemsByDate(idxs.map(i => data[i])).forEach((item, n) => { next[idxs[n]] = item; }));
+      if (next.every((item, i) => item === data[i])) { showToast('이미 날짜 예정 순.'); return; }
+      saveTasks(next); renderList(); showToast('날짜 예정 순 정돈.');
+    }
+    function taskSection(item) { return item.isDone ? 'done' : item.isWaiting ? 'wait' : 'todo'; }
+    // 1개 선택: 그 항목이 있는 리스트 전체 · 여러 개 선택: 선택한 항목끼리만
+    function sortSelectedByDate() {
+      const ids = new Set([...selectedItemIds].map(String));
+      const sel = getTasks().filter(i => ids.has(String(i.id)));
+      if (!sel.length) return;
+      sortTasksByDate(sel.length > 1 ? i => ids.has(String(i.id)) : i => taskSection(i) === taskSection(sel[0]));
     }
 
     function isCurrentFacilityTab() {
@@ -3403,6 +3426,7 @@
         wait: sv('<path d="M200,75.64V40a20,20,0,0,0-20-20H76A20,20,0,0,0,56,40V76a20.1,20.1,0,0,0,8,16l49.33,37L64,166a20.1,20.1,0,0,0-8,16v34a20,20,0,0,0,20,20H180a20,20,0,0,0,20-20V180.36a20.08,20.08,0,0,0-7.93-16L142.81,128l49.26-36.4A20.08,20.08,0,0,0,200,75.64ZM176,212H80V184l48-36,48,35.47Zm0-138.38-48,35.47L80,73V44h96Z"/>'),
         sheet: sv('<path d="M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z"/>'),
         names: sv('<path d="M212,56V88a12,12,0,0,1-24,0V68H140V188h20a12,12,0,0,1,0,24H96a12,12,0,0,1,0-24h20V68H68V88a12,12,0,0,1-24,0V56A12,12,0,0,1,56,44H200A12,12,0,0,1,212,56Z"/>'),
+        date: sv('<path d="M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z"/>'),
         group: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM90.61,56l10.67,12H44V56ZM212,196H44V92H212Zm-72-76v12h12a12,12,0,0,1,0,24H140v12a12,12,0,0,1-24,0V156H104a12,12,0,0,1,0-24h12V120a12,12,0,0,1,24,0Z"/>'),
         ungroup: sv('<path d="M92,144a12,12,0,0,1,12-12h48a12,12,0,0,1,0,24H104A12,12,0,0,1,92,144ZM236,88V200.89A19.13,19.13,0,0,1,216.89,220H39.38A19.41,19.41,0,0,1,20,200.62V52A20,20,0,0,1,40,32H92.41a20,20,0,0,1,15,6.71l26,29.29H216A20,20,0,0,1,236,88ZM44,68h57.28L90.61,56H44ZM212,92H44V196H212Z"/>'),
         folder: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM44,56H90.61l10.67,12H44ZM212,196H44V92H212Z"/>'),
@@ -3427,6 +3451,7 @@
         const allWait = sel.length > 0 && sel.every(i => i.isWaiting && !i.isDone);
         menu.innerHTML = btn('sheet', IC.sheet, '시트 복사', cnt) + btn('names', IC.names, '이름 복사', cnt)
           + SEP + btn('wait', IC.wait, allWait ? '작업 대기 해제' : '작업 대기 표시', cnt)
+          + btn('datesort', IC.date, '날짜 예정 순 정돈', cnt)
           + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '')
           + SEP + btn('delete', IC.trash, '삭제', cnt, ' class="is-danger"');
         place();
@@ -3434,7 +3459,7 @@
       const showGroup = () => {
         const n = sgMembers(ctx.cat, ctx.g).length;
         menu.innerHTML = btn('sgsel', IC.select, '그룹 전체 선택', `${n}개`) + btn('sheet', IC.sheet, '시트 복사') + btn('names', IC.names, '이름 복사')
-          + SEP + btn('rename', IC.rename, '이름 바꾸기') + btn('unwrap', IC.ungroup, '그룹 풀기');
+          + SEP + btn('datesort', IC.date, '날짜 예정 순 정돈') + btn('rename', IC.rename, '이름 바꾸기') + btn('unwrap', IC.ungroup, '그룹 풀기');
         place();
       };
       // 탭 메뉴: 이름 바꾸기 · 삭제 (탭이 2개 이하면 삭제 없음)
@@ -3469,6 +3494,7 @@
           else if (act === 'tabdel' && c) deleteTab(c.id);
           else if (act === 'ungroup') sgUngroupSelected();
           else if (act === 'wait') toggleWaitingSelected();
+          else if (act === 'datesort') { if (c && c.type === 'sg') sortTasksByDate(i => !i.isDone && i.category === c.cat && sgName(i) === c.g); else sortSelectedByDate(); }
           else if (act === 'delete') deleteSelectedItems({ x: pos.x, y: pos.y });
           else if (act === 'pick') sgAssign(b.dataset.g);
           else if (act === 'sgsel' && c) sgSelectAll(c.cat, c.g);
