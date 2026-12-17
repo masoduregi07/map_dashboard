@@ -5843,3 +5843,9 @@ body { background: var(--f-page) !important; }
 .memo-img-bar[hidden] { display: none; }
 #memoDrawer .memo-img.is-moving { opacity: 0.3; }
 body.memo-img-moving, body.memo-img-moving * { cursor: grabbing !important; user-select: none !important; }
+
+/* 캘린더 가져오기: KB · 114 탭에서는 청약홈 전용 칸을 숨김 */
+#appCalImportModal.is-month-off .appcal-month-field,
+#appCalImportModal.is-month-off #appCalImportAuto,
+#appCalImportModal.is-month-off #appCalImportNote,
+#appCalImportModal.is-ext #appCalImportDelete { display: none !important; }
