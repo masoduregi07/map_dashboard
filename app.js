@@ -2066,7 +2066,8 @@
 
     function getFacilityDateSortKey(schedule) {
       const value = String(schedule || '').replace(/[()\s]/g, '');
-      if (!value || value === '예정' || value === '정보없음') return null;
+      if (!value || value === '정보없음') return 0;   // 날짜 없음: 맨 위
+      if (value === '예정') return null;               // 예정만 있음: 맨 뒤
       // 2027년07월(15일) · 2027-07(-15) · 2027년하반기 · 2027년. 월이 없으면 그 해 맨 앞, 하반기는 7월로 봄
       const m = value.match(/(20\d{2})(?:년|[.\-/]|$)(?:(1[0-2]|0?[1-9])(?:월|[.\-/]|$)(?:(3[01]|[12]\d|0?[1-9])(?!\d))?)?/);
       if (!m) return null;
@@ -2086,7 +2087,7 @@
     }
 
     /* ===== 우클릭 메뉴 → 날짜 예정 순 정돈 =====
-       바뀐 순서를 저장함. 출처 · 소그룹 · 상태(진행 중/대기/완료) 안에서만 자리를 바꾸고, 날짜 없는 항목은 뒤로 */
+       바뀐 순서를 저장함. 출처 · 소그룹 · 상태(진행 중/대기/완료) 안에서만 자리를 바꿈. 날짜 없음은 맨 위, '예정'만 있으면 맨 뒤 */
     function sortTasksByDate(inScope) {
       const data = getTasks(), slots = new Map();
       data.forEach((item, idx) => {
@@ -2098,7 +2099,30 @@
       const next = [...data];
       slots.forEach(idxs => sortFacilityItemsByDate(idxs.map(i => data[i])).forEach((item, n) => { next[idxs[n]] = item; }));
       if (next.every((item, i) => item === data[i])) { showToast('이미 날짜 예정 순.'); return; }
+      dateSortUndoPush(data.map(i => String(i.id)));
       saveTasks(next); renderList(); showToast('날짜 예정 순 정돈.');
+    }
+    // 되돌리기: 정돈 직전의 순서를 탭마다 10번까지 기억 (이 브라우저 탭을 닫을 때까지)
+    const DATE_SORT_UNDO_KEY = 'dashboard_date_sort_undo_v1';
+    function dateSortUndoAll() { try { return JSON.parse(sessionStorage.getItem(DATE_SORT_UNDO_KEY)) || {}; } catch (e) { return {}; } }
+    function dateSortUndoSave(all) { try { sessionStorage.setItem(DATE_SORT_UNDO_KEY, JSON.stringify(all)); } catch (e) {} }
+    function dateSortUndoPush(ids) {
+      const all = dateSortUndoAll(), t = getCurrentTab().id;
+      all[t] = [...(all[t] || []), ids].slice(-10);
+      dateSortUndoSave(all);
+    }
+    function canUndoDateSort() { const t = getCurrentTab(); return !!(t && (dateSortUndoAll()[t.id] || []).length); }
+    function undoDateSort() {
+      const all = dateSortUndoAll(), stack = all[getCurrentTab().id] || [], ids = stack.pop();
+      if (!ids) return;
+      dateSortUndoSave(all);
+      // 순서만 되돌림: 그 뒤에 추가한 항목은 제자리, 삭제한 항목은 건너뜀, 고친 내용은 유지
+      const data = getTasks(), rank = new Map(ids.map((id, n) => [id, n]));
+      const known = data.filter(i => rank.has(String(i.id))).sort((a, b) => rank.get(String(a.id)) - rank.get(String(b.id)));
+      let n = 0;
+      const next = data.map(i => rank.has(String(i.id)) ? known[n++] : i);
+      if (isCurrentFacilityTab()) facilityDateSortEnabled = false;   // 시설 탭 날짜순 보기가 켜져 있으면 순서가 안 보이므로 끔
+      saveTasks(next); renderList(); showToast('정돈 되돌림.');
     }
     function taskSection(item) { return item.isDone ? 'done' : item.isWaiting ? 'wait' : 'todo'; }
     // 1개 선택: 그 항목이 있는 리스트 전체 · 여러 개 선택: 선택한 항목끼리만
@@ -3427,6 +3451,7 @@
         sheet: sv('<path d="M224,44H32A12,12,0,0,0,20,56V192a20,20,0,0,0,20,20H216a20,20,0,0,0,20-20V56A12,12,0,0,0,224,44ZM44,116H76v24H44Zm56,0H212v24H100ZM212,68V92H44V68ZM44,164H76v24H44Zm56,24V164H212v24Z"/>'),
         names: sv('<path d="M212,56V88a12,12,0,0,1-24,0V68H140V188h20a12,12,0,0,1,0,24H96a12,12,0,0,1,0-24h20V68H68V88a12,12,0,0,1-24,0V56A12,12,0,0,1,56,44H200A12,12,0,0,1,212,56Z"/>'),
         date: sv('<path d="M208,28H188V24a12,12,0,0,0-24,0v4H92V24a12,12,0,0,0-24,0v4H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM68,52a12,12,0,0,0,24,0h72a12,12,0,0,0,24,0h16V76H52V52ZM52,204V100H204V204Z"/>'),
+        undo: sv('<path d="M236,144a68.07,68.07,0,0,1-68,68H80a12,12,0,0,1,0-24h88a44,44,0,0,0,0-88H61l27.52,27.51a12,12,0,0,1-17,17l-48-48a12,12,0,0,1,0-17l48-48a12,12,0,1,1,17,17L61,76H168A68.08,68.08,0,0,1,236,144Z"/>'),
         group: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM90.61,56l10.67,12H44V56ZM212,196H44V92H212Zm-72-76v12h12a12,12,0,0,1,0,24H140v12a12,12,0,0,1-24,0V156H104a12,12,0,0,1,0-24h12V120a12,12,0,0,1,24,0Z"/>'),
         ungroup: sv('<path d="M92,144a12,12,0,0,1,12-12h48a12,12,0,0,1,0,24H104A12,12,0,0,1,92,144ZM236,88V200.89A19.13,19.13,0,0,1,216.89,220H39.38A19.41,19.41,0,0,1,20,200.62V52A20,20,0,0,1,40,32H92.41a20,20,0,0,1,15,6.71l26,29.29H216A20,20,0,0,1,236,88ZM44,68h57.28L90.61,56H44ZM212,92H44V196H212Z"/>'),
         folder: sv('<path d="M216,68H133.39l-26-29.29a20,20,0,0,0-15-6.71H40A20,20,0,0,0,20,52V200.62A19.41,19.41,0,0,0,39.38,220H216.89A19.13,19.13,0,0,0,236,200.89V88A20,20,0,0,0,216,68ZM44,56H90.61l10.67,12H44ZM212,196H44V92H212Z"/>'),
@@ -3438,6 +3463,7 @@
       const close = () => { if (menu) { menu.hidden = true; menu.innerHTML = ''; } ctx = null; };
       const btn = (act, icon, label, n, extra) => `<button type="button" role="menuitem" data-act="${act}"${extra || ''}>${icon}<span>${label}</span>${n ? `<span class="row-ctx-n">${n}</span>` : ''}</button>`;
       const SEP = '<div class="row-ctx-sep"></div>';
+      const undoBtn = () => canUndoDateSort() ? btn('dateundo', IC.undo, '정돈 되돌리기') : '';
       const place = () => {
         menu.hidden = false;
         const r = menu.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
@@ -3451,7 +3477,7 @@
         const allWait = sel.length > 0 && sel.every(i => i.isWaiting && !i.isDone);
         menu.innerHTML = btn('sheet', IC.sheet, '시트 복사', cnt) + btn('names', IC.names, '이름 복사', cnt)
           + SEP + btn('wait', IC.wait, allWait ? '작업 대기 해제' : '작업 대기 표시', cnt)
-          + btn('datesort', IC.date, '날짜 예정 순 정돈', cnt)
+          + btn('datesort', IC.date, '날짜 예정 순 정돈', cnt) + undoBtn()
           + (canGroup ? SEP + btn('group', IC.group, '그룹으로 묶기') + (hasG ? btn('ungroup', IC.ungroup, '그룹에서 빼기') : '') : '')
           + SEP + btn('delete', IC.trash, '삭제', cnt, ' class="is-danger"');
         place();
@@ -3459,7 +3485,7 @@
       const showGroup = () => {
         const n = sgMembers(ctx.cat, ctx.g).length;
         menu.innerHTML = btn('sgsel', IC.select, '그룹 전체 선택', `${n}개`) + btn('sheet', IC.sheet, '시트 복사') + btn('names', IC.names, '이름 복사')
-          + SEP + btn('datesort', IC.date, '날짜 예정 순 정돈') + btn('rename', IC.rename, '이름 바꾸기') + btn('unwrap', IC.ungroup, '그룹 풀기');
+          + SEP + btn('datesort', IC.date, '날짜 예정 순 정돈') + undoBtn() + SEP + btn('rename', IC.rename, '이름 바꾸기') + btn('unwrap', IC.ungroup, '그룹 풀기');
         place();
       };
       // 탭 메뉴: 이름 바꾸기 · 삭제 (탭이 2개 이하면 삭제 없음)
@@ -3494,6 +3520,7 @@
           else if (act === 'tabdel' && c) deleteTab(c.id);
           else if (act === 'ungroup') sgUngroupSelected();
           else if (act === 'wait') toggleWaitingSelected();
+          else if (act === 'dateundo') undoDateSort();
           else if (act === 'datesort') { if (c && c.type === 'sg') sortTasksByDate(i => !i.isDone && i.category === c.cat && sgName(i) === c.g); else sortSelectedByDate(); }
           else if (act === 'delete') deleteSelectedItems({ x: pos.x, y: pos.y });
           else if (act === 'pick') sgAssign(b.dataset.g);
