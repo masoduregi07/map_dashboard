@@ -1634,11 +1634,33 @@
       }
     }
 
-    // 이름 입력 시 날짜/일정 키워드를 즉시 분리하여 일정 칸으로 이동함.
+    // 이름에서 일정 키워드를 떼어 냄 (항목 추가 · 항목 수정 공통). 일정이 없으면 schedule은 ''
     // 인식:
-    // 1) 20xx년예정
-    // 2) 20xx년xx월예정 (1자리 월도 2자리로 정규화)
-    // 3) 예정
+    // 1) 20xx년xx월예정 (1자리 월도 2자리로 정규화)
+    // 2) 20xx년상반기예정 · 20xx년하반기예정
+    // 3) 20xx년예정
+    // 4) 예정
+    function splitNameSchedule(name) {
+      const m = name.match(/(20\d{2})\s*년\s*(?:(1[0-2]|0?[1-9])\s*월|(상반기|하반기))?\s*예정/) || name.match(/예정/);
+      if (!m) return { name, schedule: '' };
+      const schedule = m[1] ? `${m[1]}년${m[2] ? m[2].padStart(2, '0') + '월' : (m[3] || '')}예정` : '예정';
+      return { name: name.replace(m[0], ''), schedule };
+    }
+
+    // 항목 수정 창: 이름에 일정이 들어오면 일정 칸으로 옮김. 일정이 없으면 이름을 건드리지 않음
+    function handleModalHouseNameInput(input, ev) {
+      if (ev && (ev.isComposing || ev.inputType === 'insertCompositionText')) return;   // 한글 조합 중에는 기다림
+      const split = splitNameSchedule(input.value);
+      if (split.schedule) {
+        document.getElementById('modalScheduleInput').value = split.schedule;
+        input.value = split.name.replace(/\(\s*\)|\(\s*$/g, '').replace(/\s{2,}/g, ' ').replace(/\s+\(\s*구역\s*\)/, '(구역)').trim();
+      } else if (/^[^(]*\)\s*$/.test(input.value)) {
+        input.value = input.value.replace(/\)\s*$/, '');   // '(…예정)'을 직접 칠 때 마지막에 남는 닫는 괄호
+      }
+      syncModalZoneCheck();
+    }
+
+    // 이름 입력 시 날짜/일정 키워드를 즉시 분리하여 일정 칸으로 이동함.
     // 괄호와 불필요한 공백은 자동으로 제거함.
     function handleSingleHouseNameInput(input, ev) {
       const scheduleInput = document.getElementById('singleSchedule');
@@ -1654,30 +1676,9 @@
         const zc = document.getElementById('singleZoneCheck'); if (zc) zc.checked = true;
         value = value.replace(/\s*\(\s*구역\s*\)\s*/g, ' ');
       }
-      let matchedSchedule = '';
-
-      // 더 구체적인 월 포함 패턴부터 검사함.
-      const monthPattern = /(20\d{2})\s*년\s*(1[0-2]|0?[1-9])\s*월\s*예정/;
-      const yearPattern = /(20\d{2})\s*년\s*예정/;
-      const pendingPattern = /예정/;
-
-      const monthMatch = value.match(monthPattern);
-      if (monthMatch) {
-        matchedSchedule = `${monthMatch[1]}년${monthMatch[2].padStart(2, '0')}월예정`;
-        value = value.replace(monthMatch[0], '');
-      } else {
-        const yearMatch = value.match(yearPattern);
-        if (yearMatch) {
-          matchedSchedule = `${yearMatch[1]}년예정`;
-          value = value.replace(yearMatch[0], '');
-        } else {
-          const pendingMatch = value.match(pendingPattern);
-          if (pendingMatch) {
-            matchedSchedule = '예정';
-            value = value.replace(pendingMatch[0], '');
-          }
-        }
-      }
+      const split = splitNameSchedule(value);
+      const matchedSchedule = split.schedule;
+      value = split.name;
 
       if (matchedSchedule) {
         // 새 키워드가 감지되면 기존 일정은 교체함.
@@ -1849,6 +1850,7 @@
     }
 
     function saveItemInfo() {
+      handleModalHouseNameInput(document.getElementById('modalHouseNmInput'));
       const id = document.getElementById('modalInfoItemId').value;
       const newLCode = document.getElementById('modalLCodeInput').value.trim();
       const newNm = document.getElementById('modalHouseNmInput').value.trim();

@@ -519,7 +519,7 @@
                 <label class="em-check em-check-sm"><input type="checkbox" id="modalWaitCheck"> 작업 대기</label>
               </span>
             </div>
-            <input type="text" id="modalHouseNmInput" placeholder="" oninput="syncModalZoneCheck()" class="w-full border rounded-lg p-2.5 text-xs border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            <input type="text" id="modalHouseNmInput" placeholder="" oninput="handleModalHouseNameInput(this, event)" oncompositionend="handleModalHouseNameInput(this)" onblur="handleModalHouseNameInput(this)" class="w-full border rounded-lg p-2.5 text-xs border-slate-300 focus:ring-2 focus:ring-blue-500 focus:outline-none">
           </div>
           <div class="em-field em-side">
             <label class="em-label" for="modalScheduleInput">일정</label>
