@@ -116,6 +116,7 @@
     let currentSelectedDay = 'mon';
     let isMemoPinned = false;
     let isTargetDoneForAdd = false;
+    let addFromCalendar = null;   // 캘린더에서 '작업 대기에 추가'로 연 추가 창이면 그 캘린더 항목
     
     const TABS_KEY = 'custom_dashboard_tabs_v3';
     const OLD_DB_KEY = 'custom_list_map_data';
@@ -1389,7 +1390,9 @@
       }
     }
 
-    function openTextInputModal(isDoneTarget = false) {
+    function openTextInputModal(isDoneTarget = false, calItem = null) {
+      addFromCalendar = calItem;
+      document.getElementById('tabBtn-batch').style.display = calItem ? 'none' : '';   // 캘린더 항목은 한 개씩만 추가
       fieldHintClearAll(document.getElementById('textModal')); 
       isTargetDoneForAdd = isDoneTarget;
       
@@ -1421,7 +1424,16 @@
       switchAddTab('single');
       updateSingleCatDot();
       document.getElementById('textModal').classList.remove('hidden');
-      coordAutoFromClipboard({ onlyIfEmpty: true });   // 이미 복사해 둔 좌표가 있으면 바로 주소로
+      if (calItem) {
+        document.getElementById('singleHouseNm').value = String(calItem.name || '').replace(/\s+/g, '');
+        document.getElementById('singleCategory').value = appCalSourceCat(calItem);
+        document.getElementById('singleAddress').value = calItem.addr || '';
+        document.getElementById('singleUrl').value = calItem.url || '';
+        document.getElementById('singleWaitCheck').checked = true;
+        updateSingleCatDot();
+      }
+      // 이미 복사해 둔 좌표가 있으면 바로 주소로 (캘린더에서 주소를 채웠으면 덮어쓰지 않음)
+      if (!(calItem && calItem.addr)) coordAutoFromClipboard({ onlyIfEmpty: true });
       setTimeout(() => { const lc = document.getElementById('singleLCode'); if (lc) lc.focus(); }, 30); 
     }
     
@@ -1440,6 +1452,7 @@
     });
 
     function closeTextInputModal() {
+      addFromCalendar = null;
       fieldHintClearAll(document.getElementById('textModal')); document.getElementById('textModal').classList.add('hidden'); }
 
     function switchAddTab(mode) {
@@ -1728,6 +1741,13 @@
         customUrl: customUrl,
         isDone: isTargetDoneForAdd && !isWaiting
       };
+
+      if (addFromCalendar) {
+        const calItem = addFromCalendar;
+        closeTextInputModal();
+        appCalAddFromModal(calItem, newItem);
+        return;
+      }
 
       const existingData = getTasks();
       existingData.push(newItem);
@@ -4018,19 +4038,27 @@
     document.addEventListener('keydown',e=>{if(e.key==='Escape')appCalCloseMore()});
     document.getElementById('appCalClearBtn')?.addEventListener('click',()=>{appCalCloseMore();inlineConfirm(document.getElementById('appCalMoreBtn'),'청약 캘린더의 체크 초기화?',()=>{applicationCalendarChecked.clear();applicationCalendarMoved.clear();appCalSave();appCalRender();showToast('체크 초기화.')},'초기화')});
     document.getElementById('appCalMoveDashboardBtn')?.addEventListener('click',appCalMoveToDashboard);
-    // 캘린더 우클릭 → 작업 대기에 추가: 아파트 탭에 없으면 만들고, 있으면 작업 대기로 옮김 (완료 항목도 진행 중 + 대기)
+    function appCalAptTab(){return tabsData.find(t=>t.id==='tab_apt')||tabsData.find(t=>t.type==='apartment')}
+    // 저장 + 캘린더에 확인 표시. 화면은 캘린더에 그대로 두고 알림만 표시
+    function appCalFinishMove(x,msg){
+      const k=appCalNormalizeName(x.name);
+      saveTabs();applicationCalendarChecked.add(k);applicationCalendarMoved.add(k);appCalSave();renderTabBar();renderList();appCalRender();showToast(msg);
+    }
+    // 캘린더 우클릭 → 작업 대기에 추가: 아파트 탭에 없으면 추가 창을 열어 내용을 입력받고, 있으면 바로 작업 대기로 옮김 (완료 항목도 진행 중 + 대기)
     function appCalMoveToWait(){
-      const x=applicationCalendarContextItem;if(!x){appCalCloseContextMenu();return;}
-      const name=String(x.name||'').replace(/\s+/g,'');if(!name){appCalCloseContextMenu();return;}
-      const aptTab=tabsData.find(t=>t.id==='tab_apt')||tabsData.find(t=>t.type==='apartment');
-      if(!aptTab){showToast('아파트 대시보드 탭을 찾을 수 없음.');appCalCloseContextMenu();return;}
-      const k=appCalNormalizeName(name),ex=appCalFindDashboardTask(name,x.addr),cat=appCalSourceCat(x);
-      let msg;
-      if(ex){ if(ex.isWaiting&&!ex.isDone)msg=`'${ex.houseNm}'은 이미 작업 대기에 있음.`; else { ex.isWaiting=true; ex.isDone=false; msg=`'${ex.houseNm}'을 작업 대기로 옮김.`; } }
-      else { aptTab.tasks=aptTab.tasks||[]; aptTab.tasks.push({id:`item_${Date.now()}_${Math.random().toString(36).substr(2,4)}`,category:cat,lCode:'',houseNm:name,schedule:'',address:x.addr||'',coordinate:'',hasNoMap:false,customUrl:x.url||'',isWaiting:true,isDone:false}); msg=`'${name}'을 작업 대기에 추가.`; }
-      saveTabs();applicationCalendarChecked.add(k);applicationCalendarMoved.add(k);appCalSave();renderTabBar();renderList();
-      appCalRender();   // 화면은 캘린더에 그대로 두고 알림만 표시
-      showToast(msg);appCalCloseContextMenu();
+      const x=applicationCalendarContextItem;appCalCloseContextMenu();
+      if(!x||!String(x.name||'').trim())return;
+      if(!appCalAptTab()){showToast('아파트 대시보드 탭을 찾을 수 없음.');return;}
+      const ex=appCalFindDashboardTask(String(x.name).replace(/\s+/g,''),x.addr);
+      if(!ex){openTextInputModal(false,x);return;}
+      if(ex.isWaiting&&!ex.isDone){appCalFinishMove(x,`'${ex.houseNm}'은 이미 작업 대기에 있음.`);return;}
+      ex.isWaiting=true;ex.isDone=false;appCalFinishMove(x,`'${ex.houseNm}'을 작업 대기로 옮김.`);
+    }
+    // 추가 창에서 '추가'를 누르면: 지금 보고 있는 탭과 상관없이 아파트 탭에 넣음
+    function appCalAddFromModal(x,item){
+      const aptTab=appCalAptTab();if(!aptTab){showToast('아파트 대시보드 탭을 찾을 수 없음.');return;}
+      (aptTab.tasks=aptTab.tasks||[]).push(item);
+      appCalFinishMove(x,`'${item.houseNm}'을 ${item.isWaiting?'작업 대기':item.category+' 카테고리'}에 추가.`);
     }
     document.getElementById('appCalWaitBtn')?.addEventListener('click',appCalMoveToWait);
     { const orig=appCalOpenContextMenu; appCalOpenContextMenu=function(x,cx,cy){ orig(x,cx,cy); const ex=appCalFindDashboardTask(x.name,x.addr),st=document.getElementById('appCalWaitState'); if(st)st.textContent=ex&&ex.isWaiting&&!ex.isDone?'대기 중':''; }; }
