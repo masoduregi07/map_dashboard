@@ -5737,6 +5737,10 @@ body { background: var(--f-page) !important; }
 }
 #waitSection .wait-head svg { width: 14px; height: 14px; color: #e0a458; }
 #waitSection .wait-count { display: inline-flex; align-items: center; justify-content: center; min-width: 14px; height: 14px; padding: 0 4px; border-radius: 999px; background: #fbeedb; color: #94622a; font-size: 10px; font-weight: 600; line-height: 1; }
+/* 탭과 같은 줄 오른쪽 끝: 작업 대기 추가 (작업 완료 띠의 단추와 같은 크기 · 색) */
+#waitSection .wait-add { position: absolute; z-index: 3; top: 2px; right: 0; width: var(--u-h-ctl) !important; min-width: var(--u-h-ctl) !important; height: 24px !important; min-height: 24px !important; border-radius: var(--u-r-ctl) !important; color: var(--u-ink-3) !important; background: transparent; }
+#waitSection .wait-add:hover { background: var(--u-hover) !important; color: var(--u-ink) !important; }
+#textModal .em-done-chip.is-wait { background: #fbeedb; color: #94622a; }
 #waitContainer { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin-top: -1px; padding: 4px var(--dashboard-side-pad, 10px) 10px; background: var(--f-board); border: 1px solid var(--tray-line); border-radius: 0 8px 8px 8px; }
 #waitContainer .wait-empty { height: 100%; min-height: 64px; display: flex; align-items: center; justify-content: center; color: #a3b1c2; font-size: 11px; }
 #waitSection.is-drop #waitContainer { background: #fdf6ea; border-color: #efbd7c; }

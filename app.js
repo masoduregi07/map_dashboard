@@ -116,6 +116,7 @@
     let currentSelectedDay = 'mon';
     let isMemoPinned = false;
     let isTargetDoneForAdd = false;
+    let isTargetWaitForAdd = false;   // 작업 대기 영역의 + 단추로 연 추가 창
     let addFromCalendar = null;   // 캘린더에서 '작업 대기에 추가'로 연 추가 창이면 그 캘린더 항목
     
     const TABS_KEY = 'custom_dashboard_tabs_v3';
@@ -1390,15 +1391,17 @@
       }
     }
 
-    function openTextInputModal(isDoneTarget = false, calItem = null) {
+    function openTextInputModal(isDoneTarget = false, calItem = null, isWaitTarget = false) {
       addFromCalendar = calItem;
       document.getElementById('tabBtn-batch').style.display = calItem ? 'none' : '';   // 캘린더 항목은 한 개씩만 추가
       fieldHintClearAll(document.getElementById('textModal')); 
       isTargetDoneForAdd = isDoneTarget;
+      isTargetWaitForAdd = isWaitTarget;
       
       const titleEl = document.getElementById('modalAddTitle');
       if (titleEl) {
-        titleEl.innerHTML = isDoneTarget ? '리스트 추가 <span class="em-done-chip">완료</span>' : '리스트 추가';
+        titleEl.innerHTML = isDoneTarget ? '리스트 추가 <span class="em-done-chip">완료</span>'
+          : isWaitTarget ? '리스트 추가 <span class="em-done-chip is-wait">작업 대기</span>' : '리스트 추가';
       }
 
       document.getElementById('rawTextInput').value = '';
@@ -1409,7 +1412,7 @@
       document.getElementById('singleCoordinate').value = '';
       document.getElementById('singleUrl').value = '';
       document.getElementById('singleNoMapCheck').checked = false;
-      { const wc = document.getElementById('singleWaitCheck'); if (wc) wc.checked = false; }
+      { const wc = document.getElementById('singleWaitCheck'); if (wc) wc.checked = isWaitTarget; }
       
       const currentTab = getCurrentTab();
       if (currentTab && (currentTab.type === 'park' || currentTab.title.includes('공원'))) {
@@ -1755,7 +1758,7 @@
 
       closeTextInputModal();
       renderList();
-      showToast(isTargetDoneForAdd ? '작업 완료 리스트에 추가.' : '새 항목 추가.');
+      showToast(isWaiting ? '작업 대기에 추가.' : isTargetDoneForAdd ? '작업 완료 리스트에 추가.' : '새 항목 추가.');
     }
 
     function openInfoEditModal(id, currentLCode, currentNm, currentSchedule, currentAddress, currentCoordinate, hasNoMap, currentUrl, currentCategory) {
@@ -1999,7 +2002,7 @@
           parsedEvents.push({
             id: `item_${Date.now()}_${idx}_${Math.random().toString(36).substr(2, 4)}`,
             category: currentCategory, lCode: lCodeFmt, houseNm, address, schedule,
-            hasNoMap: false, customUrl: '', isDone: isCompletedGroup
+            hasNoMap: false, customUrl: '', isDone: isCompletedGroup, isWaiting: isTargetWaitForAdd && !isCompletedGroup
           });
           return;
         }
@@ -2069,7 +2072,8 @@
             schedule: scheduleText,
             hasNoMap: hasNoMap,
             customUrl: '',
-            isDone: isCompletedGroup
+            isDone: isCompletedGroup,
+            isWaiting: isTargetWaitForAdd && !isCompletedGroup
           });
         }
       });
