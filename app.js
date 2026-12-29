@@ -1451,7 +1451,7 @@
       if (e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') { e.preventDefault(); closeTextInputModal(); return; }
       const single = document.getElementById('addView-single');
-      if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && single && single.contains(e.target) && !single.classList.contains('hidden')) { e.preventDefault(); processSingleAdd(); }
+      if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT' && e.target.type === 'text' && single && single.contains(e.target) && !single.classList.contains('hidden')) { e.preventDefault(); if (!e.repeat) processSingleAdd(); }
     });
 
     function closeTextInputModal() {
@@ -1706,6 +1706,7 @@
       if (zoneTail) input.value = input.value + zoneTail;
     }
 
+    let singleNoNameAt = 0;   // 이름 없음 알림을 띄운 시각
     function processSingleAdd() {
       handleSingleHouseNameInput(document.getElementById('singleHouseNm'));
       const category = document.getElementById('singleCategory').value;
@@ -1718,9 +1719,13 @@
       const hasNoMap = document.getElementById('singleNoMapCheck').checked;
       const isWaiting = !!document.getElementById('singleWaitCheck')?.checked;
 
+      // 이름이 비면 한 번은 알리고, 알림이 떠 있는 채로 한 번 더 누르면 이름 없이 추가 (LCode는 꼭 필요). 더블클릭은 한 번으로 침
+      const nmInput = document.getElementById('singleHouseNm');
+      const skipName = !houseNm && !!nmInput._fieldHint;
+      if (skipName && Date.now() - singleNoNameAt < 500) return;
       const missing = [];
       if (!lCodeRaw) missing.push(['singleLCode', 'LCode 입력 필요']);
-      if (!houseNm) missing.push(['singleHouseNm', '이름 입력 필요']);
+      if (!houseNm && !(skipName && lCodeRaw)) { missing.push(['singleHouseNm', '이름 없음 · 한 번 더 누르면 그대로 추가']); singleNoNameAt = Date.now(); }
       if (missing.length) {
         missing.forEach(([id, m]) => fieldHint(document.getElementById(id), m));
         document.getElementById(missing[0][0]).focus();
@@ -4062,7 +4067,7 @@
     function appCalAddFromModal(x,item){
       const aptTab=appCalAptTab();if(!aptTab){showToast('아파트 대시보드 탭을 찾을 수 없음.');return;}
       (aptTab.tasks=aptTab.tasks||[]).push(item);
-      appCalFinishMove(x,`'${item.houseNm}'을 ${item.isWaiting?'작업 대기':item.category+' 카테고리'}에 추가.`);
+      appCalFinishMove(x,`'${item.houseNm||item.lCode}'을 ${item.isWaiting?'작업 대기':item.category+' 카테고리'}에 추가.`);
     }
     document.getElementById('appCalWaitBtn')?.addEventListener('click',appCalMoveToWait);
     { const orig=appCalOpenContextMenu; appCalOpenContextMenu=function(x,cx,cy){ orig(x,cx,cy); const ex=appCalFindDashboardTask(x.name,x.addr),st=document.getElementById('appCalWaitState'); if(st)st.textContent=ex&&ex.isWaiting&&!ex.isDone?'대기 중':''; }; }
