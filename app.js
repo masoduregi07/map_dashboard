@@ -3311,6 +3311,24 @@
       showToast('LCode 단축키 실행 요청 · 실행 후 Alt+Q로 복사');
     }
 
+    // 이미지 맞춤 프로그램 실행: 한 번 열린 적이 있으면 imagemapper:// 주소로 바로 열고, 처음이거나 열리지 않으면 안내 페이지로
+    function launchImageOverlay(e) {
+      const KEY = 'image_overlay_ready_v1'; let ready = false;
+      try { ready = !!localStorage.getItem(KEY); } catch (_) {}
+      if (!ready || e.ctrlKey || e.shiftKey || e.metaKey) return;
+      e.preventDefault();
+      let left = false; const mark = () => { left = true; };
+      window.addEventListener('blur', mark); document.addEventListener('visibilitychange', mark);
+      window.location.href = 'imagemapper://open';
+      showToast('이미지 맞춤 실행 요청');
+      setTimeout(() => {
+        window.removeEventListener('blur', mark); document.removeEventListener('visibilitychange', mark);
+        if (left) return;
+        try { localStorage.removeItem(KEY); } catch (_) {}
+        showToast('이미지 맞춤이 열리지 않음 · 아이콘을 다시 누르면 내려받기 안내');
+      }, 3000);
+    }
+
     /* ===== 데이터 백업 · 복원 ===== */
     const BACKUP_APP_ID = 'custom_dashboard_cheongyak';
     const BACKUP_LAST_KEY = 'dashboard_last_backup_at';
