@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex, nofollow, noarchive">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'self'">
 <!--HOST-->
 <title>이미지 맞춤 편집기</title>
@@ -108,6 +109,8 @@ fieldset:disabled{opacity:.45}
 #svL div span{display:block;margin:2px 0 0}
 #svL button{flex:none}
 [hidden]{display:none!important}
+#ovDl{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:4px;background:var(--cyan);color:#fff;font-weight:600;text-decoration:none}
+#ovDl:hover{background:#005f7e}
 #ovSel{margin-bottom:4px}
 dialog .xy{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #toast{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:6px;padding:10px 16px;max-width:min(560px,90%);font-size:14px;visibility:hidden;opacity:0;transition:opacity .15s;pointer-events:none;z-index:6}
@@ -202,6 +205,7 @@ dt{font-weight:600}dd{margin:0}
 </form></dialog>
 <dialog id="dSv"><form method="dialog"><h2>저장한 도면</h2><ul id="svL"></ul><div class="end"><button class="line" value="no">닫기</button></div></form></dialog>
 <dialog id="dOv"><form method="dialog"><h2 id="ovT"></h2><p id="ovP" style="margin:0 0 14px;line-height:1.6"></p>
+  <a id="ovDl" href="이미지맞춤편집기.exe" download hidden>실행 파일 내려받기 (Windows, 약 9MB)</a>
   <div id="ovL"><select id="ovSel" aria-label="창 목록"></select></div>
   <div class="end"><button value="no" formnovalidate>닫기</button><button class="line" type="button" id="ovRe">다시 찾기</button><button class="main" type="button" id="ovGo">이 창 위에 띄우기</button></div></form></dialog>
 <dialog id="dGeo"><form method="dialog"><h2>항공영상 좌표 지정</h2>
@@ -2385,7 +2389,7 @@ const host=document.querySelector('meta[name=host-app]')?.content||'';
 const ovApi=(path,body,meta)=>fetch(path,{method:'POST',headers:{'X-Token':host,...(meta?{'X-Meta':encodeURIComponent(JSON.stringify(meta))}:{})},body}).then(r=>r.json());
 function ovLayer(){const u=doc.layers.filter(l=>!l.ref),t=u.filter(l=>l.id!==doc.baseId),a=L();if(a&&t.includes(a))return a;if(t.length)return t.filter(l=>l.vis).pop()||t[t.length-1];const b=u[0];return b&&!doc.geo&&!b.crop[0]&&!b.crop[1]?b:null}
 async function overlayOn(target='0'){
-  if(!host){$('#ovT').textContent='실행 파일에서 쓸 수 있는 기능입니다';$('#ovP').textContent='브라우저로 연 HTML은 다른 프로그램 창 위에 그림을 띄울 수 없습니다. 같은 폴더의 이미지맞춤편집기.exe를 실행한 뒤 같은 버튼을 누르세요. 화면과 기능은 같습니다.';$('#ovL').style.display=$('#ovRe').style.display=$('#ovGo').style.display='none';$('#dOv').showModal();return}
+  if(!host){$('#ovT').textContent='실행 파일에서 쓸 수 있는 기능입니다';$('#ovP').textContent='브라우저로 연 HTML은 다른 프로그램 창 위에 그림을 띄울 수 없습니다. 이미지맞춤편집기.exe를 실행한 뒤 같은 버튼을 누르세요. 화면과 기능은 같습니다.';$('#ovDl').hidden=!/^https?:$/.test(location.protocol);$('#ovL').style.display=$('#ovRe').style.display=$('#ovGo').style.display='none';$('#dOv').showModal();return}
   const l=ovLayer();if(!l){toast('띄울 도면을 먼저 여세요.');$('#fOv').click();return}
   try{if(target==='0'){const r=await ovApi('/ov/list');if(r.map==='0'){$('#ovT').textContent='맵 편집기 창을 찾지 못했습니다';$('#ovP').textContent='맵 편집기를 실행한 뒤 다시 찾거나, 도면을 띄울 창을 직접 고르세요.';$('#ovSel').innerHTML=(r.windows||[]).map(w=>`<option value="${w.id}">${esc(w.title)}</option>`).join('');$('#ovGo').disabled=!(r.windows||[]).length;if(!$('#dOv').open)$('#dOv').showModal();return}target=r.map;if(r.dirty&&!dropOk())return}
     toast('맵 편집기 위에 띄우는 중…',30000);const c=l.crop,cw=c[2]-c[0],ch=c[3]-c[1],k=Math.min(1,4096/Math.max(cw,ch),Math.sqrt(16e6/(cw*ch))),w=Math.max(2,Math.round(cw*k)),h=Math.max(2,Math.round(ch*k)),kx=w/cw,ky=h/ch;
