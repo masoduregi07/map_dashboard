@@ -226,7 +226,7 @@ dt{font-weight:600}dd{margin:0}
 <dt>V  D  P  C  E  H</dt><dd>변형, 모서리, 점 맞춤, 자르기, 지우개, 화면</dd>
 <dt>방향키</dt><dd>1픽셀 이동 (Shift 10픽셀)</dd><dt>Shift + 모서리 끌기</dt><dd>비율 무시하고 늘이기</dd><dt>Alt + 끌기</dt><dd>가운데 기준으로 크기 조절</dd><dt>Shift + 회전</dt><dd>15도 단위로 회전</dd><dt>Ctrl + 끌기</dt><dd>자석 맞춤과 지적선 붙기 끄기</dd>
 <dt>B 누르고 있기</dt><dd>배경만 보기</dd><dt>W</dt><dd>밀어서 비교</dd><dt>0  /  1</dt><dd>화면에 맞추기 / 실제 크기</dd><dt>[  /  ]</dt><dd>지우개 크기 조절</dd><dt>Ctrl+Z  /  Ctrl+Y</dt><dd>되돌리기 / 다시 하기</dd></dl>
-<div class="end"><button class="main" value="ok">닫기</button></div></form></dialog>
+<p class="note" id="ver" style="margin:14px 0 0"></p><div class="end"><button class="main" value="ok">닫기</button></div></form></dialog>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="s-add" viewBox="0 0 20 20"><path d="M17 10v5.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 3 15.500v-11A1.5 1.5 0 0 1 4.5 3H10M3.5 14l4-4 5 5M15 2.500v5M12.5 5h5"/></symbol>
 <symbol id="s-parcel" viewBox="0 0 20 20"><path d="M2.5 5 9 2.5l8.5 3v11L11 14l-8.5 3.500zM9 2.5 8 15M8.6 8.5l8.9 2"/></symbol>
@@ -2385,6 +2385,7 @@ function openPull(){if(!doc.baseId)return;$('#dPull').showModal()}
 $('#pOk').onclick=async()=>{const b=doc.layers.find(x=>x.id===doc.baseId),im=imgs.get(b.imgId);$('#dPull').close();toast('선을 찾는 중…',30000);try{const x=await pullLines(im,$('#pCol').value,+$('#pTol').value);if(!x)return toast('그 색의 선이 없습니다. 색이나 범위를 바꿔 다시 뽑으세요.',6000);const m=await mkImg(x);for(const o of doc.layers.filter(o=>o.ref))doc.layers=doc.layers.filter(q=>q!==o);const l=newLayer(m,'지적선');l.H=[...b.H];l.crop=[...b.crop];l.lock=true;l.ref=true;doc.layers.push(l);const t=[...doc.layers].reverse().find(o=>!o.lock);active=t?t.id:b.id;await ensureMask(m);commit();toast('지적선을 맨 위에 올렸습니다. 점 맞춤을 할 때 선과 교차점에 붙습니다.',5000)}catch(e){toast('선을 뽑지 못했습니다.')}};
 
 /* ───────── 맵 편집기 창 위에 띄우기 (실행 파일의 투명 창 기능 호출) ───────── */
+{const b=document.querySelector('meta[name=build]')?.content;if(b)$('#ver').textContent='버전 '+b.replace(/(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/,'$1-$2-$3 $4:$5')}
 const host=document.querySelector('meta[name=host-app]')?.content||'';
 const ovApi=(path,body,meta)=>fetch(path,{method:'POST',headers:{'X-Token':host,...(meta?{'X-Meta':encodeURIComponent(JSON.stringify(meta))}:{})},body}).then(r=>r.json());
 function ovLayer(){const u=doc.layers.filter(l=>!l.ref),t=u.filter(l=>l.id!==doc.baseId),a=L();if(a&&t.includes(a))return a;if(t.length)return t.filter(l=>l.vis).pop()||t[t.length-1];const b=u[0];return b&&!doc.geo&&!b.crop[0]&&!b.crop[1]?b:null}
